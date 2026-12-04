@@ -1,0 +1,200 @@
+@layer theme, base, mantine, components, utilities;
+@import "@mantine/core/styles.layer.css";
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.sf-input::placeholder {
+  color: var(--sf-input-placeholder, var(--sf-muted));
+  opacity: 0.85;
+}
+
+/* Ensure Mantine inputs always honor left/right section padding and clean focus rings */
+.mantine-Input-input[data-with-left-section="true"] {
+  padding-inline-start: var(--input-left-section-width, 38px) !important;
+}
+.mantine-Input-input[data-with-right-section="true"] {
+  padding-inline-end: var(--input-right-section-width, 36px) !important;
+}
+.mantine-Input-input:not([data-with-left-section="true"]) {
+  padding-inline-start: 14px;
+}
+.mantine-Select-input {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+:root {
+  --restavo-bg: #F7F7F5;
+  --restavo-section: #F0EFEA;
+  --restavo-surface: #FFFFFF;
+  --restavo-border: #E5E4DE;
+  --restavo-heading: #141413;
+  --restavo-text: #2C2B28;
+  --restavo-muted: #6F6D66;
+  --restavo-accent: #4F46E5;
+  --restavo-accent-hover: #4338CA;
+  --restavo-accent-contrast: #FFFFFF;
+  --restavo-accent-soft: rgba(79, 70, 229, 0.1);
+}
+
+.dark {
+  --restavo-bg: #0E1013;
+  --restavo-section: #14171D;
+  --restavo-surface: #1A1E26;
+  --restavo-border: #282D38;
+  --restavo-heading: #F5F6F8;
+  --restavo-text: #D8DCE3;
+  --restavo-muted: #8E95A5;
+  --restavo-accent: #6366F1;
+  --restavo-accent-hover: #818CF8;
+  --restavo-accent-contrast: #FFFFFF;
+  --restavo-accent-soft: rgba(99, 102, 241, 0.18);
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--restavo-border);
+  }
+
+  html,
+  body {
+    font-family: "Onest", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-color: var(--restavo-bg);
+    color: var(--restavo-text);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+  }
+}
+
+.font-mono-tabular {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.restavo-surface {
+  background-color: var(--restavo-surface);
+  border: 1px solid var(--restavo-border);
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.restavo-section-bg {
+  background-color: var(--restavo-section);
+  border: 1px solid var(--restavo-border);
+  border-radius: 14px;
+}
+
+@keyframes restavoFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.restavo-page-enter {
+  animation: restavoFadeSlide 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .restavo-page-enter {
+    animation: none;
+  }
+}
+
+/* Mantine harmonization with isolated RESTAVO Admin tokens */
+.mantine-Drawer-content,
+.mantine-Modal-content {
+  background-color: var(--restavo-surface) !important;
+  color: var(--restavo-text) !important;
+  border-color: var(--restavo-border) !important;
+}
+
+.mantine-Drawer-header,
+.mantine-Modal-header {
+  background-color: var(--restavo-surface) !important;
+  color: var(--restavo-heading) !important;
+  border-bottom: 1px solid var(--restavo-border);
+}
+
+/* Isolated thermal printing container (hidden on screen, sole output on print) */
+#restavo-print-root {
+  display: none;
+}
+
+.restavo-thermal-80 {
+  width: 100%;
+  max-width: 302px;
+}
+
+@media print {
+  @page {
+    margin: 2mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  #root,
+  .mantine-Portal-root {
+    display: none !important;
+  }
+
+  #restavo-print-root {
+    display: block !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .restavo-thermal-80 {
+    width: 76mm !important;
+    max-width: 76mm !important;
+    border: none !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    padding: 2mm !important;
+  }
+
+  .restavo-stickers-grid {
+    display: block !important;
+  }
+
+  .restavo-sticker-58x40 {
+    width: 58mm !important;
+    min-height: 40mm !important;
+    max-width: 58mm !important;
+    margin: 0 0 2mm 0 !important;
+    break-inside: avoid !important;
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+
+  .restavo-sticker-58x40:last-child {
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+}

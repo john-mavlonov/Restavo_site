@@ -1,0 +1,6 @@
+{
+  "name": "RESTAVO × Rice-Roll — Платформа управления доставкой и витриной",
+  "description": "Флагманская мультифилиальная админ-панель в дизайн-системе RESTAVO (Mantine UI + Solar Icons) с изолированной темой, веб-доской заказов, 5-типовым конструктором модификаторов, маркетингом/RFM, JSON-конструктором пресетов витрины и 1-клик Ed25519 SSO.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
