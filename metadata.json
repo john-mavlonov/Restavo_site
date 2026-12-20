@@ -1,0 +1,6 @@
+{
+  "name": "RESTAVO — План продакшн-доработки (34 главы)",
+  "description": "Сравнительный аудит ветки dev репозитория Restavo_site против отчётов 00-AUDIT и ARC-001–175 и детальный 34-главный production-план доработок для ИИ-агента.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
