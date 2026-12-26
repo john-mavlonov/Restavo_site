@@ -47,7 +47,14 @@ export function BranchesView() {
   });
   const [search, setSearch] = useState('');
   const [editingBranch, setEditingBranch] = useState<Branch | null>(null);
-  useUnsavedChanges('branches_editor', Boolean(editingBranch), `Редактирование филиала «${editingBranch?.name || 'Новый'}»`);
+  const initialBranchSnapshotRef = React.useRef<string>('');
+  const prevBranchIdRef = React.useRef<string | null>(null);
+  if ((editingBranch?.id ?? null) !== prevBranchIdRef.current) {
+    prevBranchIdRef.current = editingBranch?.id ?? null;
+    initialBranchSnapshotRef.current = editingBranch ? JSON.stringify(editingBranch) : '';
+  }
+  const isBranchDirty = Boolean(editingBranch && JSON.stringify(editingBranch) !== initialBranchSnapshotRef.current);
+  useUnsavedChanges('branches_editor', isBranchDirty, `Редактирование филиала «${editingBranch?.name || 'Новый'}»`);
   const [isCreatingNew, setIsCreatingNew] = useState(false);
   const [activeZoneId, setActiveZoneId] = useState<string | null>(null);
   const [savingBranch, setSavingBranch] = useState(false);

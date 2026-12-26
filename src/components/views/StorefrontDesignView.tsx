@@ -188,18 +188,33 @@ export function StorefrontDesignView() {
   const storefrontConfig = draftConfig;
   const setStorefrontConfig = setDraftConfig;
 
+  const [savedDraftSnapshot, setSavedDraftSnapshot] = useState<string>(() =>
+    JSON.stringify(liveStorefrontConfig),
+  );
+
   const hasLocalDraftChanges = useMemo(
     () => JSON.stringify(draftConfig) !== JSON.stringify(liveStorefrontConfig),
     [draftConfig, liveStorefrontConfig],
+  );
+
+  const hasUnsavedSessionEdits = useMemo(
+    () => JSON.stringify(draftConfig) !== savedDraftSnapshot,
+    [draftConfig, savedDraftSnapshot],
   );
 
   const handleLoadedStudio = useCallback((serverDraft: StorefrontConfig | null) => {
     if (draftLoadedRef.current) return;
     draftLoadedRef.current = true;
     if (serverDraft && serverDraft.brandName) {
-      setDraftConfig((prev) => ({ ...prev, ...serverDraft }));
+      setDraftConfig((prev) => {
+        const merged = { ...prev, ...serverDraft };
+        setSavedDraftSnapshot(JSON.stringify(merged));
+        return merged;
+      });
+    } else {
+      setSavedDraftSnapshot(JSON.stringify(liveStorefrontConfig));
     }
-  }, []);
+  }, [liveStorefrontConfig]);
 
   const [tab, setTab] = usePersistedTab<'brand' | 'sections' | 'sa_themes'>({
     storageKey: 'storefront_design_tab',
@@ -207,7 +222,7 @@ export function StorefrontDesignView() {
     defaultValue: 'brand',
     allowedValues: ['brand', 'sections', 'sa_themes'],
   });
-  useUnsavedChanges('storefront_design_draft', hasLocalDraftChanges, 'Черновик дизайна витрины');
+  useUnsavedChanges('storefront_design_draft', hasUnsavedSessionEdits, 'Несохранённые правки дизайна витрины');
   const [saColorEditMode, setSaColorEditMode] = useState<'light' | 'dark'>('light');
   const [colorGroup, setColorGroup] = useState<ColorGroupId>('surfaces');
   const [previewDevice, setPreviewDevice] = useState<'desktop' | 'phone'>('desktop');
@@ -677,11 +692,16 @@ export function StorefrontDesignView() {
           currentConfig={draftConfig}
           hasLocalChanges={hasLocalDraftChanges}
           onLoadedStudio={handleLoadedStudio}
+          onDraftSaved={(saved) => {
+            setSavedDraftSnapshot(JSON.stringify(saved));
+          }}
           onRestoreDraft={(draft) => {
             setDraftConfig(draft);
+            setSavedDraftSnapshot(JSON.stringify(draft));
           }}
           onPublished={(published) => {
             setDraftConfig(published);
+            setSavedDraftSnapshot(JSON.stringify(published));
             syncStorefrontConfigLocal(published);
           }}
           notifySuccess={notifySuccess}

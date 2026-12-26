@@ -164,7 +164,19 @@ export function MarketingView() {
   const [editingPromoId, setEditingPromoId] = useState<string | null>(null);
   const [draftPromo, setDraftPromo] = useState<Partial<PromotionRule>>(createEmptyPromoDraft);
   const [promoSaving, setPromoSaving] = useState(false);
-  useUnsavedChanges('marketing_promo_wizard', wizardOpen, 'Мастер создания/редактирования акции');
+  const initialPromoSnapshotRef = React.useRef<string>('');
+  const prevWizardOpenRef = React.useRef<boolean>(false);
+  if (wizardOpen && !prevWizardOpenRef.current) {
+    prevWizardOpenRef.current = true;
+    initialPromoSnapshotRef.current = JSON.stringify(draftPromo);
+  } else if (!wizardOpen && prevWizardOpenRef.current) {
+    prevWizardOpenRef.current = false;
+    initialPromoSnapshotRef.current = '';
+  }
+  const isPromoWizardDirty = Boolean(
+    wizardOpen && initialPromoSnapshotRef.current && JSON.stringify(draftPromo) !== initialPromoSnapshotRef.current,
+  );
+  useUnsavedChanges('marketing_promo_wizard', isPromoWizardDirty, 'Мастер создания/редактирования акции');
 
   // ---------------- TAB 3: CUSTOMERS & RFM ----------------
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);

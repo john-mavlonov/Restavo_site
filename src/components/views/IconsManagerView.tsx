@@ -99,11 +99,12 @@ export function IconsManagerView() {
   const [loading, setLoading] = useState(true);
   const [publishedConfig, setPublishedConfig] = useState<IconSystemConfig>(DEFAULT_ICON_SYSTEM_CONFIG);
   const [workingConfig, setWorkingConfig] = useState<IconSystemConfig>(DEFAULT_ICON_SYSTEM_CONFIG);
+  const [savedWorkingSnapshot, setSavedWorkingSnapshot] = useState<string>('');
   const isIconsDirty = useMemo(
-    () => !loading && JSON.stringify(workingConfig) !== JSON.stringify(publishedConfig),
-    [loading, workingConfig, publishedConfig],
+    () => !loading && Boolean(savedWorkingSnapshot) && JSON.stringify(workingConfig) !== savedWorkingSnapshot,
+    [loading, workingConfig, savedWorkingSnapshot],
   );
-  useUnsavedChanges('icons_studio_draft', isIconsDirty, 'Черновик настроек иконок');
+  useUnsavedChanges('icons_studio_draft', isIconsDirty, 'Несохранённые правки иконок');
   const [hasServerDraft, setHasServerDraft] = useState(false);
 
   const [stateBundle, setStateBundle] = useState<IconBundleResponse | null>(null);
@@ -184,7 +185,9 @@ export function IconsManagerView() {
       }>('/api/admin/icons/state', { auth: true });
 
       setPublishedConfig(res.published);
-      setWorkingConfig(res.draft ?? res.published);
+      const loadedWorking = res.draft ?? res.published;
+      setWorkingConfig(loadedWorking);
+      setSavedWorkingSnapshot(JSON.stringify(loadedWorking));
       setHasServerDraft(Boolean(res.draft));
       setStateBundle(res.bundle);
       setPreviewBundle(res.bundle);
@@ -371,6 +374,7 @@ export function IconsManagerView() {
         body: JSON.stringify({ config: workingConfig }),
       });
       setHasServerDraft(true);
+      setSavedWorkingSnapshot(JSON.stringify(workingConfig));
       notifySuccess('Черновик сохранён', 'Изменения сохранены без публикации на витрину');
     } catch (err) {
       notifyInfo('Ошибка черновика', err instanceof Error ? err.message : 'Не удалось сохранить черновик');
@@ -398,6 +402,7 @@ export function IconsManagerView() {
       });
       setPublishedConfig(res.published);
       setWorkingConfig(res.published);
+      setSavedWorkingSnapshot(JSON.stringify(res.published));
       setHasServerDraft(false);
       setStateBundle(res.bundle);
       setPreviewBundle(res.bundle);
@@ -438,6 +443,7 @@ export function IconsManagerView() {
       }>('/api/admin/icons/reset', { method: 'POST', auth: true });
       setPublishedConfig(res.published);
       setWorkingConfig(res.published);
+      setSavedWorkingSnapshot(JSON.stringify(res.published));
       setHasServerDraft(false);
       setStateBundle(res.bundle);
       setPreviewBundle(res.bundle);
@@ -466,6 +472,7 @@ export function IconsManagerView() {
       });
       setPublishedConfig(res.published);
       setWorkingConfig(res.published);
+      setSavedWorkingSnapshot(JSON.stringify(res.published));
       setHasServerDraft(false);
       setStateBundle(res.bundle);
       setPreviewBundle(res.bundle);

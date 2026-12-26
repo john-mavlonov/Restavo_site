@@ -7,6 +7,7 @@ interface DesignStudioBarProps {
   currentConfig: StorefrontConfig;
   hasLocalChanges?: boolean;
   onLoadedStudio?: (draft: StorefrontConfig | null, live: StorefrontConfig | null) => void;
+  onDraftSaved?: (saved: StorefrontConfig) => void;
   onRestoreDraft: (draft: StorefrontConfig) => void;
   onPublished?: (published: StorefrontConfig) => void;
   notifySuccess: (title: string, message?: string) => void;
@@ -17,6 +18,7 @@ export function DesignStudioBar({
   currentConfig,
   hasLocalChanges = false,
   onLoadedStudio,
+  onDraftSaved,
   onRestoreDraft,
   onPublished,
   notifySuccess,
@@ -72,6 +74,7 @@ export function DesignStudioBar({
       setDraftRev(res.draftRevision);
       setUndoDepth(res.undoDepth);
       setHasUnpublished(true);
+      onDraftSaved?.(currentConfig);
       notifySuccess('Черновик дизайна сохранён', `Ревизия draft v${res.draftRevision} · Live не затронут`);
     } catch (err) {
       notifyInfo('Ошибка сохранения черновика', err instanceof Error ? err.message : undefined);

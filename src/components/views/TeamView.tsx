@@ -62,7 +62,12 @@ export function TeamView() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  useUnsavedChanges('team_create_form', Boolean(name.trim() || email.trim() || password.trim()), 'Форма добавления сотрудника');
+  const [createFormTouched, setCreateFormTouched] = useState(false);
+  useUnsavedChanges(
+    'team_create_form',
+    createFormTouched && Boolean(name.trim() || email.trim() || password.trim()),
+    'Форма добавления сотрудника',
+  );
   const [selectedRbacRoleId, setSelectedRbacRoleId] = useState<string>('role_branch_manager');
   const [rbacCatalog, setRbacCatalog] = useState<RbacCatalogPayload | null>(null);
   const [assignedBranches, setAssignedBranches] = useState<string[]>([branches[0]?.id ?? 'br-nevsky']);
@@ -223,6 +228,7 @@ export function TeamView() {
       setName('');
       setEmail('');
       setPassword('');
+      setCreateFormTouched(false);
       setAccessExpiryDate('');
       setIsBreakGlass(false);
     } catch (err) {
@@ -493,7 +499,11 @@ export function TeamView() {
               <input
                 type="text"
                 required
+                autoComplete="off"
+                name="restavo-new-staff-name"
                 value={name}
+                onKeyDown={() => setCreateFormTouched(true)}
+                onPaste={() => setCreateFormTouched(true)}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Анна Смирнова"
                 className="h-10 w-full rounded-xl px-3 text-sm outline-none"
@@ -512,7 +522,11 @@ export function TeamView() {
               <input
                 type="email"
                 required
+                autoComplete="off"
+                name="restavo-new-staff-email"
                 value={email}
+                onKeyDown={() => setCreateFormTouched(true)}
+                onPaste={() => setCreateFormTouched(true)}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="anna@kurorice.ru"
                 className="h-10 w-full rounded-xl px-3 text-sm outline-none"
@@ -533,7 +547,11 @@ export function TeamView() {
                   type="password"
                   required
                   minLength={8}
+                  autoComplete="new-password"
+                  name="restavo-new-staff-password"
                   value={password}
+                  onKeyDown={() => setCreateFormTouched(true)}
+                  onPaste={() => setCreateFormTouched(true)}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   className="h-10 w-full rounded-xl px-3 text-sm outline-none"

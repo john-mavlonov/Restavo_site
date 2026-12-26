@@ -128,7 +128,19 @@ export function ModifiersView() {
   const [editorTab, setEditorTab] = useState<EditorTab>('rules');
   const [draft, setDraft] = useState<ModifierGroup | null>(null);
   const [savingDraft, setSavingDraft] = useState(false);
-  useUnsavedChanges('modifiers_editor', editorOpen && Boolean(draft), 'Редактор группы модификаторов');
+  const initialModSnapshotRef = React.useRef<string>('');
+  const prevModOpenRef = React.useRef<boolean>(false);
+  if (editorOpen && draft && !prevModOpenRef.current) {
+    prevModOpenRef.current = true;
+    initialModSnapshotRef.current = JSON.stringify(draft);
+  } else if (!editorOpen && prevModOpenRef.current) {
+    prevModOpenRef.current = false;
+    initialModSnapshotRef.current = '';
+  }
+  const isModifierDirty = Boolean(
+    editorOpen && draft && initialModSnapshotRef.current && JSON.stringify(draft) !== initialModSnapshotRef.current,
+  );
+  useUnsavedChanges('modifiers_editor', isModifierDirty, 'Редактор группы модификаторов');
   const [expandedOptionId, setExpandedOptionId] = useState<string | null>(null);
   const [newOptionName, setNewOptionName] = useState('');
   const [newOptionPrice, setNewOptionPrice] = useState(60);

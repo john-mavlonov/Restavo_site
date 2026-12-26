@@ -214,12 +214,28 @@ export function CartCheckoutDrawer({
   presentation = 'drawer',
 }: CartCheckoutDrawerProps) {
   const [timePickerOpen, setTimePickerOpen] = useState(false);
-  const isCheckoutDirty =
+  const initialCheckoutRef = React.useRef<{ name: string; phone: string; comment: string } | null>(null);
+  useEffect(() => {
+    if (opened && !initialCheckoutRef.current) {
+      initialCheckoutRef.current = {
+        name: guestName,
+        phone: guestPhone,
+        comment: guestComment,
+      };
+    } else if (!opened) {
+      initialCheckoutRef.current = null;
+    }
+  }, [opened, guestName, guestPhone, guestComment]);
+  const isCheckoutDirty = Boolean(
     opened &&
-    cart.length > 0 &&
-    !lastReceipt &&
-    (guestComment.trim().length > 0 ||
-      (!guestProfile && (guestName.trim().length > 0 || guestPhone.trim().length > 0)));
+      cart.length > 0 &&
+      !lastReceipt &&
+      initialCheckoutRef.current &&
+      (guestComment.trim() !== initialCheckoutRef.current.comment.trim() ||
+        (!guestProfile &&
+          (guestName.trim() !== initialCheckoutRef.current.name.trim() ||
+            guestPhone.trim() !== initialCheckoutRef.current.phone.trim()))),
+  );
   useUnsavedChanges('storefront_checkout_form', isCheckoutDirty, 'Оформление заказа');
   const [draftSlot, setDraftSlot] = useState<string>(selectedPreorderSlot);
   const [addressDropdownOpen, setAddressDropdownOpen] = useState(false);
