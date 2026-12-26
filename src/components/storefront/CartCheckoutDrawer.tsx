@@ -245,16 +245,6 @@ export function CartCheckoutDrawer({
     [preorderSlots],
   );
 
-  const groupedSlots = useMemo(() => {
-    const map = new Map<string, { dayKey: string; dayLabel: string; slots: PreorderSlotOption[] }>();
-    for (const s of availablePreorderSlots) {
-      const ex = map.get(s.dayKey);
-      if (ex) ex.slots.push(s);
-      else map.set(s.dayKey, { dayKey: s.dayKey, dayLabel: s.dayLabel, slots: [s] });
-    }
-    return Array.from(map.values());
-  }, [availablePreorderSlots]);
-
   useEffect(() => {
     setDraftSlot(selectedPreorderSlot);
   }, [selectedPreorderSlot]);
@@ -1125,52 +1115,22 @@ export function CartCheckoutDrawer({
                             </button>
 
                             {timePickerOpen && (
-                              <div
-                                className="space-y-3 rounded-2xl p-3"
-                                style={{
-                                  backgroundColor: palette.bg,
-                                  border: `1px solid ${palette.border}`,
-                                }}
-                              >
-                                <div className="max-h-56 space-y-3 overflow-y-auto pr-1">
-                                  {groupedSlots.map((grp) => (
-                                    <div key={grp.dayKey} className="space-y-1.5">
-                                      <div
-                                        className="text-[11px] font-bold uppercase tracking-wider"
-                                        style={{ color: palette.muted }}
-                                      >
-                                        {grp.dayLabel}
-                                      </div>
-                                      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                                        {grp.slots.map((s) => {
-                                          const active = draftSlot === s.value;
-                                          return (
-                                            <button
-                                              key={s.value}
-                                              type="button"
-                                              onClick={() => setDraftSlot(s.value)}
-                                              className="h-9 rounded-xl px-2 font-mono-tabular text-xs font-bold transition-all"
-                                              style={{
-                                                backgroundColor: active ? palette.accent : palette.surface,
-                                                color: active ? palette.accentText : palette.heading,
-                                                border: `1px solid ${active ? palette.accent : palette.border}`,
-                                              }}
-                                            >
-                                              {s.timeLabel}
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                    </div>
-                                  ))}
-                                </div>
+                              <div className="space-y-2.5">
+                                <IosWheelTimePicker
+                                  slots={availablePreorderSlots}
+                                  value={draftSlot || selectedPreorderSlot || availablePreorderSlots[0]?.value || ''}
+                                  onChange={(nextVal) => setDraftSlot(nextVal)}
+                                  palette={palette}
+                                  soundEnabled={wheelPickerSoundEnabled}
+                                />
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    if (draftSlot) setSelectedPreorderSlot(draftSlot);
+                                    const chosen = draftSlot || selectedPreorderSlot || availablePreorderSlots[0]?.value;
+                                    if (chosen) setSelectedPreorderSlot(chosen);
                                     setTimePickerOpen(false);
                                   }}
-                                  className="h-10 w-full rounded-full text-xs font-bold transition-transform active:scale-[0.99]"
+                                  className="h-10 w-full cursor-pointer rounded-full text-xs font-bold transition-transform active:scale-[0.99]"
                                   style={{ backgroundColor: palette.accent, color: palette.accentText }}
                                 >
                                   Подтвердить

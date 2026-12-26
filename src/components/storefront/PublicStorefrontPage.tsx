@@ -329,6 +329,14 @@ export function PublicStorefrontPage() {
 
   const toggleStoreDark = () => {
     if (!canToggleTheme) return;
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.add('theme-switching');
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          document.documentElement.classList.remove('theme-switching');
+        });
+      });
+    }
     const next = !storeDark;
     setStoreDarkPref(next);
     try {

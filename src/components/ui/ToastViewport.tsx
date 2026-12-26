@@ -14,9 +14,9 @@ export function ToastViewport() {
     if (appRoute !== 'storefront') return null;
     let isDark = storefrontConfig.themeSettings?.defaultMode === 'dark';
     try {
-      const saved = window.localStorage.getItem('restavo_sf_mode_v1');
-      if (saved === 'dark') isDark = true;
-      else if (saved === 'light') isDark = false;
+      const saved = window.localStorage.getItem('restavo_store_dark_v1');
+      if (saved === '1') isDark = true;
+      else if (saved === '0') isDark = false;
     } catch {
       // ignore
     }

@@ -1464,6 +1464,14 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
   // ---------------- THEME ----------------
 
   const toggleAdminThemeMode = () => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.add('theme-switching');
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          document.documentElement.classList.remove('theme-switching');
+        });
+      });
+    }
     setAdminTheme((prev) => ({ ...prev, mode: prev.mode === 'light' ? 'dark' : 'light' }));
   };
 

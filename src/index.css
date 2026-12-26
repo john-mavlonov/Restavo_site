@@ -66,6 +66,16 @@
   ::after {
     border-color: var(--restavo-border);
   }
+}
+
+.theme-switching,
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}
+
+@layer base {
 
   html,
   body {
