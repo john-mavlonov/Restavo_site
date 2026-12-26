@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Drawer, Switch } from '@mantine/core';
 import { AddCircleIcon, TrashBinTrashIcon } from '../icons/SolarIcons';
 import { AppIcon } from '../icons/AppIcon';
-import { apiV1 } from '../../api/client';
+import { apiRequest, apiV1 } from '../../api/client';
 import { usePlatform } from '../../context/PlatformContext';
 import { usePersistedTab } from '../../hooks/usePersistedTab';
 import { useUnsavedChanges } from '../../context/UnsavedChangesContext';
@@ -70,6 +70,58 @@ export function BranchesView() {
   const [simAddress, setSimAddress] = useState('Невский проспект, 55');
   const [simLat, setSimLat] = useState('');
   const [simLon, setSimLon] = useState('');
+  const [simSuggestions, setSimSuggestions] = useState<
+    { value: string; lat?: number | null; lon?: number | null }[]
+  >([]);
+  const [simSuggestOpen, setSimSuggestOpen] = useState(false);
+
+  useEffect(() => {
+    const q = simAddress.trim();
+    if (!showSimulator || q.length < 3) {
+      setSimSuggestions([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const dd = await apiRequest<{
+          suggestions?: { value: string; lat?: number | null; lon?: number | null }[];
+        }>('/api/public/address/suggest', {
+          method: 'POST',
+          body: JSON.stringify({ query: q }),
+        });
+        if (!cancelled && dd.suggestions && dd.suggestions.length > 0) {
+          setSimSuggestions(dd.suggestions.slice(0, 5));
+          return;
+        }
+      } catch {
+        // Fallback to free Nominatim
+      }
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=ru&q=${encodeURIComponent(q)}`,
+        );
+        if (!cancelled && res.ok) {
+          const list = (await res.json()) as { lat?: string; lon?: string; display_name?: string }[];
+          setSimSuggestions(
+            list
+              .filter((item) => item.display_name)
+              .map((item) => ({
+                value: item.display_name || '',
+                lat: item.lat ? Number(Number(item.lat).toFixed(5)) : null,
+                lon: item.lon ? Number(Number(item.lon).toFixed(5)) : null,
+              })),
+          );
+        }
+      } catch {
+        // ignore
+      }
+    }, 320);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [simAddress, showSimulator]);
   const [simSubtotal, setSimSubtotal] = useState(1600);
   const [simPreorder, setSimPreorder] = useState(false);
   const [simLoading, setSimLoading] = useState(false);
@@ -487,47 +539,59 @@ export function BranchesView() {
           </div>
 
           <form onSubmit={handleRunGeoSimulation} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
-            <div className="lg:col-span-2">
+            <div className="relative lg:col-span-4">
               <label htmlFor="sim-addr" className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
-                Адрес гостя
+                Адрес гостя (выберите из подсказки — координаты подставятся автоматически)
               </label>
               <input
                 id="sim-addr"
                 type="text"
+                autoComplete="off"
                 value={simAddress}
-                onChange={(e) => setSimAddress(e.target.value)}
-                placeholder="Улица, дом..."
+                onFocus={() => setSimSuggestOpen(true)}
+                onBlur={() => window.setTimeout(() => setSimSuggestOpen(false), 180)}
+                onChange={(e) => {
+                  setSimAddress(e.target.value);
+                  setSimLat('');
+                  setSimLon('');
+                  setSimSuggestOpen(true);
+                }}
+                placeholder="Начните вводить город, улицу и дом…"
                 className="h-9 w-full rounded-xl px-3 text-xs outline-none"
                 style={{ backgroundColor: 'var(--restavo-section)', border: '1px solid var(--restavo-border)', color: 'var(--restavo-heading)' }}
               />
-            </div>
-            <div>
-              <label htmlFor="sim-lat" className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
-                Широта (опц.)
-              </label>
-              <input
-                id="sim-lat"
-                type="text"
-                value={simLat}
-                onChange={(e) => setSimLat(e.target.value)}
-                placeholder="59.934"
-                className="font-mono-tabular h-9 w-full rounded-xl px-3 text-xs outline-none"
-                style={{ backgroundColor: 'var(--restavo-section)', border: '1px solid var(--restavo-border)', color: 'var(--restavo-heading)' }}
-              />
-            </div>
-            <div>
-              <label htmlFor="sim-lon" className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
-                Долгота (опц.)
-              </label>
-              <input
-                id="sim-lon"
-                type="text"
-                value={simLon}
-                onChange={(e) => setSimLon(e.target.value)}
-                placeholder="30.335"
-                className="font-mono-tabular h-9 w-full rounded-xl px-3 text-xs outline-none"
-                style={{ backgroundColor: 'var(--restavo-section)', border: '1px solid var(--restavo-border)', color: 'var(--restavo-heading)' }}
-              />
+              {simSuggestOpen && simSuggestions.length > 0 && (
+                <div
+                  className="absolute inset-x-0 top-full z-30 mt-1 max-h-52 overflow-y-auto rounded-xl p-1 shadow-xl"
+                  style={{
+                    backgroundColor: 'var(--restavo-surface)',
+                    border: '1px solid var(--restavo-border)',
+                  }}
+                >
+                  {simSuggestions.map((item, idx) => (
+                    <button
+                      key={`${item.value}-${idx}`}
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        setSimAddress(item.value);
+                        setSimLat(typeof item.lat === 'number' ? String(item.lat) : '');
+                        setSimLon(typeof item.lon === 'number' ? String(item.lon) : '');
+                        setSimSuggestOpen(false);
+                      }}
+                      className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors hover:opacity-85"
+                      style={{ color: 'var(--restavo-heading)' }}
+                    >
+                      <span className="truncate">{item.value}</span>
+                      {typeof item.lat === 'number' && (
+                        <span className="shrink-0 text-[10px] font-semibold" style={{ color: 'var(--restavo-accent)' }}>
+                          GPS ✓
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             <div>
               <label htmlFor="sim-sub" className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
@@ -1197,8 +1261,17 @@ export function BranchesView() {
                       : prev,
                   )
                 }
-                onChangeBranchCoords={(lat, lon) =>
-                  setEditingBranch((prev) => (prev ? { ...prev, lat, lon } : prev))
+                onChangeBranchCoords={(lat, lon, resolvedAddress) =>
+                  setEditingBranch((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          lat,
+                          lon,
+                          ...(resolvedAddress ? { address: resolvedAddress } : {}),
+                        }
+                      : prev,
+                  )
                 }
               />
 

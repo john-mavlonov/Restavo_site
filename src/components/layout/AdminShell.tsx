@@ -24,7 +24,8 @@ import type { NavSectionId, UserRole } from '../../types/domain';
 import { filterOrdersForRole, getAccessibleBranchesForRole } from '../../utils/commerceEngine';
 import { ThemedSelect } from '../ui/ThemedSelect';
 import { NotificationsPopoverButton } from './NotificationsPopoverButton';
-import { ACTIVE_UPDATE_EVENT, readActiveUpdate } from '../../utils/activeUpdateState';
+import { ACTIVE_UPDATE_EVENT, clearActiveUpdate, readActiveUpdate } from '../../utils/activeUpdateState';
+import { apiV1 } from '../../api/client';
 
 interface SubTabDef {
   id: NavSectionId;
@@ -105,6 +106,35 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     window.addEventListener(ACTIVE_UPDATE_EVENT, sync);
     return () => window.removeEventListener(ACTIVE_UPDATE_EVENT, sync);
   }, []);
+
+  // Background poll when update is running while admin is on another tab/section
+  React.useEffect(() => {
+    if (!activeUpdateTag || effectiveRole !== 'SUPER_ADMIN') return;
+    let alive = true;
+    const check = async () => {
+      try {
+        const prog = await apiV1.getUpdateProgress();
+        if (!alive) return;
+        if (prog.status === 'success' || prog.status === 'failed') {
+          clearActiveUpdate();
+          setActiveUpdateTag(null);
+        } else if (prog.status === 'idle') {
+          const stored = readActiveUpdate();
+          if (!stored || Date.now() - stored.startedAt > 15_000) {
+            clearActiveUpdate();
+            setActiveUpdateTag(null);
+          }
+        }
+      } catch {
+        // Container may be restarting — retry next tick
+      }
+    };
+    const timer = window.setInterval(() => void check(), 4000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [activeUpdateTag, effectiveRole]);
 
   const accessibleBranches = useMemo(
     () => getAccessibleBranchesForRole(branches, effectiveRole, currentManagerBranchIds),

@@ -11,23 +11,24 @@ import {
   CheckCircleIcon,
 } from '../icons/SolarIcons';
 
-type TileStyleId = 'osm' | 'carto_light' | 'carto_dark';
+type TileStyleId = 'osm_light' | 'osm_dark' | 'satellite';
 
-const TILE_LAYERS: Record<TileStyleId, { label: string; url: string; attribution: string }> = {
-  osm: {
-    label: 'Карта OSM',
+const TILE_LAYERS: Record<TileStyleId, { label: string; url: string; attribution: string; darkFilter?: boolean }> = {
+  osm_light: {
+    label: 'Светлая',
     url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   },
-  carto_light: {
-    label: 'Светлая',
-    url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; OpenStreetMap &copy; CARTO',
-  },
-  carto_dark: {
+  osm_dark: {
     label: 'Тёмная',
-    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; OpenStreetMap &copy; CARTO',
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    darkFilter: true,
+  },
+  satellite: {
+    label: 'Спутник',
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    attribution: '&copy; Esri World Imagery',
   },
 };
 
@@ -37,7 +38,7 @@ interface DeliveryZoneMapEditorProps {
   activeZoneId: string | null;
   onSelectZone: (zoneId: string) => void;
   onChangeZoneGeoPoints: (zoneId: string, nextPoints: [number, number][]) => void;
-  onChangeBranchCoords?: (lat: number, lon: number) => void;
+  onChangeBranchCoords?: (lat: number, lon: number, resolvedAddress?: string) => void;
 }
 
 const DEFAULT_SPB_CENTER: [number, number] = [59.9386, 30.3141];
@@ -78,7 +79,7 @@ export function DeliveryZoneMapEditor({
   const layersRef = useRef<L.LayerGroup | null>(null);
   const [drawMode, setDrawMode] = useState<'polygon' | 'branch_pin'>('polygon');
   const [showOtherBranches, setShowOtherBranches] = useState(true);
-  const [tileStyle, setTileStyle] = useState<TileStyleId>('osm');
+  const [tileStyle, setTileStyle] = useState<TileStyleId>('osm_light');
   const [searchText, setSearchText] = useState('');
   const [searchingAddr, setSearchingAddr] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -118,7 +119,7 @@ export function DeliveryZoneMapEditor({
       zoomControl: true,
     });
 
-    const initialTile = TILE_LAYERS.osm;
+    const initialTile = TILE_LAYERS.osm_light;
     tileLayerRef.current = L.tileLayer(initialTile.url, {
       maxZoom: 19,
       attribution: initialTile.attribution,
@@ -179,6 +180,12 @@ export function DeliveryZoneMapEditor({
       maxZoom: 19,
       attribution: spec.attribution,
     }).addTo(map);
+    const tilePane = map.getPane('tilePane');
+    if (tilePane) {
+      tilePane.style.filter = spec.darkFilter
+        ? 'invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%)'
+        : '';
+    }
   }, [tileStyle]);
 
   const handleSearchLocation = async (e: React.FormEvent) => {
@@ -422,7 +429,7 @@ export function DeliveryZoneMapEditor({
           className="inline-flex rounded-lg p-0.5 text-[11px]"
           style={{ backgroundColor: 'var(--restavo-section)', border: '1px solid var(--restavo-border)' }}
         >
-          {(['osm', 'carto_light', 'carto_dark'] as TileStyleId[]).map((id) => (
+          {(['osm_light', 'osm_dark', 'satellite'] as TileStyleId[]).map((id) => (
             <button
               key={id}
               type="button"
@@ -448,7 +455,7 @@ export function DeliveryZoneMapEditor({
           <button
             type="button"
             onClick={() => {
-              onChangeBranchCoords(foundPoint.lat, foundPoint.lon);
+              onChangeBranchCoords(foundPoint.lat, foundPoint.lon, foundPoint.label);
               setFoundPoint(null);
             }}
             className="shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-semibold"

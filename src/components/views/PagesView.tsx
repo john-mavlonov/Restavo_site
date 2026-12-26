@@ -60,7 +60,7 @@ function formatBytes(bytes: number): string {
 }
 
 export function PagesView() {
-  const { pages, refreshAdminWorkspace, notifySuccess } = usePlatform();
+  const { pages, brandSettings, refreshAdminWorkspace, notifySuccess } = usePlatform();
   const [sectionTab, setSectionTab] = usePersistedTab<
     'pages' | 'media' | 'reviews' | 'seo'
   >({
@@ -346,7 +346,7 @@ export function PagesView() {
       status: 'draft',
       placement: 'footer',
       sortOrder: pages.length + 1,
-      seoTitle: 'Новая страница — Kuro & Rice',
+      seoTitle: `Новая страница — ${brandSettings.brandName || 'Ресторан'}`,
       seoDescription: '',
       updatedAt: formatTodayRu(),
       blocks: [
