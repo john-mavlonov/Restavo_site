@@ -61,18 +61,19 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Extract release notes from annotated tag
+        run: |
+          TAG="${{ steps.vars.outputs.tag }}"
+          NOTES=$(git for-each-ref --format='%(contents)' "refs/tags/${TAG}")
+          if [ -z "$NOTES" ]; then
+            NOTES=$(git log -1 --pretty=%B "$TAG")
+          fi
+          printf '%s\n' "$NOTES" > release_notes.md
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.vars.outputs.tag }}
           name: "RESTAVO ${{ steps.vars.outputs.tag }}"
-          generate_release_notes: true
-          body: |
-            ### Обновление на VPS (1 клик)
-            ```bash
-            sudo restavo update ${{ steps.vars.outputs.tag }}
-            ```
-            ### Откат на предыдущую версию
-            ```bash
-            sudo restavo rollback <предыдущий_тег>
-            ```
+          body_path: release_notes.md
+          generate_release_notes: false
