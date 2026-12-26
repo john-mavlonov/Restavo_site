@@ -2,12 +2,34 @@ import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Branch, DeliveryZonePolygon } from '../../types/domain';
+import { apiRequest } from '../../api/client';
 import {
   MapPointIcon,
+  MagnifierIcon,
   RestartIcon,
   TrashBinTrashIcon,
   CheckCircleIcon,
 } from '../icons/SolarIcons';
+
+type TileStyleId = 'osm' | 'carto_light' | 'carto_dark';
+
+const TILE_LAYERS: Record<TileStyleId, { label: string; url: string; attribution: string }> = {
+  osm: {
+    label: 'Карта OSM',
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  },
+  carto_light: {
+    label: 'Светлая',
+    url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+    attribution: '&copy; OpenStreetMap &copy; CARTO',
+  },
+  carto_dark: {
+    label: 'Тёмная',
+    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+    attribution: '&copy; OpenStreetMap &copy; CARTO',
+  },
+};
 
 interface DeliveryZoneMapEditorProps {
   branch: Branch;
@@ -52,9 +74,15 @@ export function DeliveryZoneMapEditor({
 }: DeliveryZoneMapEditorProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
   const layersRef = useRef<L.LayerGroup | null>(null);
   const [drawMode, setDrawMode] = useState<'polygon' | 'branch_pin'>('polygon');
   const [showOtherBranches, setShowOtherBranches] = useState(true);
+  const [tileStyle, setTileStyle] = useState<TileStyleId>('osm');
+  const [searchText, setSearchText] = useState('');
+  const [searchingAddr, setSearchingAddr] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [foundPoint, setFoundPoint] = useState<{ lat: number; lon: number; label: string } | null>(null);
 
   const activeZone: DeliveryZonePolygon | undefined =
     branch.zones.find((z) => z.id === activeZoneId) ?? branch.zones[0];
@@ -90,15 +118,21 @@ export function DeliveryZoneMapEditor({
       zoomControl: true,
     });
 
-    const cartoKey = encodeURIComponent(import.meta.env.VITE_CARTO_BASEMAPS_KEY ?? '');
-    L.tileLayer(`https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${cartoKey}`, {
-      maxZoom: 18,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, &copy; <a href="https://carto.com/attribution/">CARTO</a>',
+    const initialTile = TILE_LAYERS.osm;
+    tileLayerRef.current = L.tileLayer(initialTile.url, {
+      maxZoom: 19,
+      attribution: initialTile.attribution,
     }).addTo(map);
 
     const group = L.layerGroup().addTo(map);
     mapRef.current = map;
     layersRef.current = group;
+
+    // Fix grey map tiles inside animated drawers / modals
+    const resizeObserver = new ResizeObserver(() => {
+      map.invalidateSize();
+    });
+    resizeObserver.observe(containerRef.current);
 
     map.on('click', (ev: L.LeafletMouseEvent) => {
       const { lat, lng } = ev.latlng;
@@ -125,11 +159,76 @@ export function DeliveryZoneMapEditor({
 
     return () => {
       window.clearTimeout(resizeTimer);
+      resizeObserver.disconnect();
       map.remove();
       mapRef.current = null;
+      tileLayerRef.current = null;
       layersRef.current = null;
     };
   }, []);
+
+  // Switch tile provider cleanly without recreating map
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (tileLayerRef.current) {
+      map.removeLayer(tileLayerRef.current);
+    }
+    const spec = TILE_LAYERS[tileStyle];
+    tileLayerRef.current = L.tileLayer(spec.url, {
+      maxZoom: 19,
+      attribution: spec.attribution,
+    }).addTo(map);
+  }, [tileStyle]);
+
+  const handleSearchLocation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = searchText.trim();
+    if (q.length < 2) return;
+    setSearchingAddr(true);
+    setSearchError(null);
+    setFoundPoint(null);
+    try {
+      // 1. Try server DaData suggestions if configured
+      try {
+        const dd = await apiRequest<{
+          suggestions?: { value: string; lat?: number | null; lon?: number | null }[];
+        }>('/api/public/address/suggest', {
+          method: 'POST',
+          body: JSON.stringify({ query: q }),
+        });
+        const withCoords = dd.suggestions?.find((s) => typeof s.lat === 'number' && typeof s.lon === 'number');
+        if (withCoords && typeof withCoords.lat === 'number' && typeof withCoords.lon === 'number') {
+          mapRef.current?.flyTo([withCoords.lat, withCoords.lon], 15, { duration: 0.7 });
+          setFoundPoint({ lat: withCoords.lat, lon: withCoords.lon, label: withCoords.value });
+          return;
+        }
+      } catch {
+        // Fallback to free OpenStreetMap Nominatim
+      }
+
+      // 2. Free OpenStreetMap Nominatim geocoder (no API key needed)
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=ru&q=${encodeURIComponent(q)}`,
+      );
+      if (res.ok) {
+        const list = (await res.json()) as { lat?: string; lon?: string; display_name?: string }[];
+        const first = list[0];
+        if (first?.lat && first?.lon) {
+          const lat = Number(Number(first.lat).toFixed(5));
+          const lon = Number(Number(first.lon).toFixed(5));
+          mapRef.current?.flyTo([lat, lon], 14, { duration: 0.7 });
+          setFoundPoint({ lat, lon, label: first.display_name || q });
+          return;
+        }
+      }
+      setSearchError('Адрес не найден. Уточните город и улицу.');
+    } catch {
+      setSearchError('Не удалось выполнить поиск адреса.');
+    } finally {
+      setSearchingAddr(false);
+    }
+  };
 
   // Re-center gently when switching branch ID
   useEffect(() => {
@@ -284,6 +383,88 @@ export function DeliveryZoneMapEditor({
 
   return (
     <div className="space-y-2.5">
+      {/* Free Address / City Search Bar + Tile Layer Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <form onSubmit={(e) => void handleSearchLocation(e)} className="flex min-w-[220px] flex-1 items-center gap-1.5">
+          <div className="relative flex-1">
+            <MagnifierIcon
+              size={14}
+              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2"
+              style={{ color: 'var(--restavo-muted)' }}
+            />
+            <input
+              type="text"
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              placeholder="Найти город или адрес (например: Новосибирск, Ольги Жилиной 92Б)…"
+              className="h-8 w-full rounded-lg pl-8 pr-2.5 text-xs outline-none"
+              style={{
+                backgroundColor: 'var(--restavo-section)',
+                border: '1px solid var(--restavo-border)',
+                color: 'var(--restavo-heading)',
+              }}
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={searchingAddr || searchText.trim().length < 2}
+            className="h-8 shrink-0 rounded-lg px-3 text-xs font-semibold transition-opacity hover:opacity-90 disabled:opacity-45"
+            style={{
+              backgroundColor: 'var(--restavo-accent)',
+              color: 'var(--restavo-accent-contrast)',
+            }}
+          >
+            {searchingAddr ? 'Поиск…' : 'Найти'}
+          </button>
+        </form>
+
+        <div
+          className="inline-flex rounded-lg p-0.5 text-[11px]"
+          style={{ backgroundColor: 'var(--restavo-section)', border: '1px solid var(--restavo-border)' }}
+        >
+          {(['osm', 'carto_light', 'carto_dark'] as TileStyleId[]).map((id) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setTileStyle(id)}
+              className="rounded-md px-2 py-1 font-semibold transition-colors"
+              style={{
+                backgroundColor: tileStyle === id ? 'var(--restavo-surface)' : 'transparent',
+                color: tileStyle === id ? 'var(--restavo-heading)' : 'var(--restavo-muted)',
+              }}
+            >
+              {TILE_LAYERS[id].label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {foundPoint && onChangeBranchCoords && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs"
+          style={{ backgroundColor: 'var(--restavo-accent-soft)', color: 'var(--restavo-heading)' }}
+        >
+          <span className="truncate">Найдено: {foundPoint.label}</span>
+          <button
+            type="button"
+            onClick={() => {
+              onChangeBranchCoords(foundPoint.lat, foundPoint.lon);
+              setFoundPoint(null);
+            }}
+            className="shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-semibold"
+            style={{ backgroundColor: 'var(--restavo-accent)', color: 'var(--restavo-accent-contrast)' }}
+          >
+            Поставить точку филиала здесь
+          </button>
+        </div>
+      )}
+
+      {searchError && (
+        <div className="text-[11px] font-medium" style={{ color: '#DC2626' }}>
+          {searchError}
+        </div>
+      )}
+
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-1.5">

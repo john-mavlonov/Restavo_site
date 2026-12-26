@@ -6,6 +6,7 @@ import { apiV1 } from '../../api/client';
 import { usePlatform } from '../../context/PlatformContext';
 import { usePersistedTab } from '../../hooks/usePersistedTab';
 import { useUnsavedChanges } from '../../context/UnsavedChangesContext';
+import { BRANCH_TIMEZONE_OPTIONS } from '../../utils/timezones';
 import type {
   Branch,
   BranchKitchenLoadSnapshot,
@@ -961,6 +962,22 @@ export function BranchesView() {
                     { value: '7', label: 'На неделю (7 дней)' },
                     { value: '30', label: 'На месяц (30 дней)' },
                   ]}
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label htmlFor="br-timezone" className="mb-1 block text-xs" style={{ color: 'var(--restavo-muted)' }}>
+                  Часовой пояс филиала (для графика, предзаказа и бронирования)
+                </label>
+                <ThemedSelect
+                  id="br-timezone"
+                  ariaLabel="Часовой пояс филиала"
+                  variant="admin"
+                  size="sm"
+                  value={editingBranch.timezone || 'Europe/Moscow'}
+                  onChange={(val) =>
+                    setEditingBranch({ ...editingBranch, timezone: val || 'Europe/Moscow' })
+                  }
+                  options={BRANCH_TIMEZONE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
                 />
               </div>
             </div>

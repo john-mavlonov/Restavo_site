@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiV1 } from '../../api/client';
 import { useUnsavedChanges } from '../../context/UnsavedChangesContext';
+import { getBrowserTimezone, getTimezoneShortLabel, getZonedDateParts } from '../../utils/timezones';
 import { ThemedSelect } from '../ui/ThemedSelect';
 import {
   AltArrowLeftIcon,
@@ -106,14 +107,19 @@ function formatDurationRu(min: number): string {
   return `${h} ч ${m} мин`;
 }
 
-function computeDefaultBookingTime(openTime: string, closeTime: string): { h: number; m: number } {
+function computeDefaultBookingTime(
+  openTime: string,
+  closeTime: string,
+  timezone?: string,
+): { h: number; m: number } {
   const o = parseHHMM(openTime || '10:00');
   const c = parseHHMM(closeTime || '22:30');
   const openMin = o.h * 60 + o.m;
   const closeMin = Math.max(openMin, c.h * 60 + c.m);
 
   const target = new Date(Date.now() + 2 * 60 * 60 * 1000);
-  const rawMin = target.getHours() * 60 + target.getMinutes();
+  const zoned = getZonedDateParts(timezone, target);
+  const rawMin = zoned.hour * 60 + zoned.minute;
   // Round up to nearest 30 minutes (:00 or :30)
   const roundedMin = Math.ceil(rawMin / 30) * 30;
   const clampedMin = Math.min(closeMin, Math.max(openMin, roundedMin));
@@ -260,7 +266,15 @@ export function TableBookingModal({
   );
 
   const [branchId, setBranchId] = useState<string>(defaultBranchId || branches[0]?.id || '');
-  const [date, setDate] = useState<string>(todayIso);
+  const activeBranchObj = useMemo(
+    () => branches.find((b) => b.id === branchId) ?? branches[0],
+    [branches, branchId],
+  );
+  const activeBranchTz = activeBranchObj?.timezone || 'Europe/Moscow';
+  const branchTodayIso = useMemo(() => getZonedDateParts(activeBranchTz).isoDate, [activeBranchTz]);
+  const browserTz = useMemo(() => getBrowserTimezone(), []);
+  const showTzHint = Boolean(browserTz && activeBranchTz && browserTz !== activeBranchTz);
+  const [date, setDate] = useState<string>(() => getZonedDateParts(activeBranchTz).isoDate);
   const [calendarOpen, setCalendarOpen] = useState<boolean>(false);
   const [timePickerOpen, setTimePickerOpen] = useState<boolean>(false);
   const [partySize, setPartySize] = useState<number>(2);
@@ -334,11 +348,12 @@ export function TableBookingModal({
     }
     if (!guestName && initialGuestName) setGuestName(initialGuestName);
     if (!guestPhone && initialGuestPhone) setGuestPhone(initialGuestPhone);
-    const defT = computeDefaultBookingTime(settings.bookingOpenTime, settings.bookingCloseTime);
+    const defT = computeDefaultBookingTime(settings.bookingOpenTime, settings.bookingCloseTime, activeBranchTz);
     setSelectedHour(defT.h);
     setSelectedMinute(defT.m);
     setDraftHour(defT.h);
     setDraftMinute(defT.m);
+    if (date < branchTodayIso) setDate(branchTodayIso);
     setTimePickerOpen(false);
     setCalendarOpen(false);
     setHistory(readBookingHistory());
@@ -360,10 +375,10 @@ export function TableBookingModal({
 
   const isDateDisabled = useCallback(
     (iso: string): boolean => {
-      if (iso < todayIso) return true;
+      if (iso < branchTodayIso) return true;
       const maxDate = new Date();
       maxDate.setDate(maxDate.getDate() + (settings.maxDaysAhead || 30));
-      const maxIso = toIsoDate(maxDate.getFullYear(), maxDate.getMonth(), maxDate.getDate());
+      const maxIso = getZonedDateParts(activeBranchTz, maxDate).isoDate;
       if (iso > maxIso) return true;
       if (settings.blackoutDates.includes(iso)) return true;
       const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -374,7 +389,7 @@ export function TableBookingModal({
       }
       return false;
     },
-    [todayIso, settings.maxDaysAhead, settings.blackoutDates, settings.disabledWeekdays],
+    [branchTodayIso, activeBranchTz, settings.maxDaysAhead, settings.blackoutDates, settings.disabledWeekdays],
   );
 
   // Silent background availability check — NEVER unmounts or flickers form!
@@ -740,6 +755,14 @@ export function TableBookingModal({
             </div>
           ) : mode === 'book' ? (
             <form onSubmit={handleSubmitBooking} className="space-y-4">
+              {showTzHint && (
+                <div
+                  className="rounded-xl px-3 py-2 text-[11px] font-medium"
+                  style={{ backgroundColor: palette.accentSoft, color: palette.accent }}
+                >
+                  Время указано по часовому поясу филиала ({getTimezoneShortLabel(activeBranchTz)})
+                </div>
+              )}
               {/* Branch */}
               <div>
                 <label className="mb-1 block text-xs font-semibold" style={{ color: palette.muted }}>

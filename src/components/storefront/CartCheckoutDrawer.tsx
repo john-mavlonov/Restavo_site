@@ -21,6 +21,7 @@ import type { CartLine, PlacedOrderReceipt, StorefrontPalette } from './storefro
 import { formatRub } from './storefrontTheme';
 import { AddressAutocompleteInput } from './AddressAutocompleteInput';
 import { IosWheelTimePicker } from './IosWheelTimePicker';
+import { getBrowserTimezone, getTimezoneShortLabel } from '../../utils/timezones';
 import { ThemedSelect } from '../ui/ThemedSelect';
 import {
   Bag4Icon,
@@ -1116,6 +1117,19 @@ export function CartCheckoutDrawer({
 
                             {timePickerOpen && (
                               <div className="space-y-2.5">
+                                {(() => {
+                                  const bTz = activeBranch?.timezone || 'Europe/Moscow';
+                                  const uTz = getBrowserTimezone();
+                                  if (!uTz || uTz === bTz) return null;
+                                  return (
+                                    <div
+                                      className="rounded-xl px-3 py-1.5 text-[11px] font-medium"
+                                      style={{ backgroundColor: palette.accentSoft, color: palette.accent }}
+                                    >
+                                      Время указано по часовому поясу филиала ({getTimezoneShortLabel(bTz)})
+                                    </div>
+                                  );
+                                })()}
                                 <IosWheelTimePicker
                                   slots={availablePreorderSlots}
                                   value={draftSlot || selectedPreorderSlot || availablePreorderSlots[0]?.value || ''}
