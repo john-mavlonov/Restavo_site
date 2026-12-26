@@ -13,6 +13,8 @@ import {
 import { usePlatform } from '../../context/PlatformContext';
 import { usePersistedTab } from '../../hooks/usePersistedTab';
 import { useUnsavedChanges } from '../../context/UnsavedChangesContext';
+import { DEFAULT_PROMOS_PAGE_CONFIG } from '../../data/seedData';
+import type { PromosPageConfig } from '../../types/domain';
 import type {
   BonusLotRecord,
   BonusTransaction,
@@ -125,6 +127,8 @@ export function MarketingView() {
     setCampaigns,
     brandSettings,
     setBrandSettings,
+    storefrontConfig,
+    setStorefrontConfig,
     branches,
     categories,
     products,
@@ -143,12 +147,26 @@ export function MarketingView() {
     defaultValue: 'promos',
     allowedValues: ['promos', 'codes', 'bonus', 'rfm', 'campaigns', 'automations', 'channels'],
   });
-  const [promosSubTab, setPromosSubTab] = usePersistedTab<'rules' | 'matrix' | 'combos'>({
+  const [promosSubTab, setPromosSubTab] = usePersistedTab<'rules' | 'matrix' | 'combos' | 'page_config'>({
     storageKey: 'marketing_promos_sub',
     queryParam: 'sub',
     defaultValue: 'rules',
-    allowedValues: ['rules', 'matrix', 'combos'],
+    allowedValues: ['rules', 'matrix', 'combos', 'page_config'],
   });
+
+  const [promosPageDraft, setPromosPageDraft] = useState<PromosPageConfig>(
+    () => storefrontConfig.promosPageConfig ?? DEFAULT_PROMOS_PAGE_CONFIG,
+  );
+  useEffect(() => {
+    setPromosPageDraft(storefrontConfig.promosPageConfig ?? DEFAULT_PROMOS_PAGE_CONFIG);
+  }, [storefrontConfig.promosPageConfig]);
+  const isPromosPageDirty = useMemo(
+    () =>
+      JSON.stringify(promosPageDraft) !==
+      JSON.stringify(storefrontConfig.promosPageConfig ?? DEFAULT_PROMOS_PAGE_CONFIG),
+    [promosPageDraft, storefrontConfig.promosPageConfig],
+  );
+  useUnsavedChanges('marketing_promos_page_cfg', isPromosPageDirty, 'Настройки страницы акций (/aktsii)');
 
   // ---------------- TAB 1: SERVER-AUTHORITATIVE PROMOTIONS, MATRIX & COMBOS ----------------
   const [livePromotions, setLivePromotions] = useState<PromotionWithStats[] | null>(null);
@@ -659,6 +677,7 @@ export function MarketingView() {
                   { id: 'rules', label: `Правила и симулятор (${displayedPromotions.length})` },
                   { id: 'matrix', label: 'Матрица совместимости' },
                   { id: 'combos', label: `Комбо-наборы (${combos.length})` },
+                  { id: 'page_config', label: 'Страница /aktsii' },
                 ] as const
               ).map((st) => (
                 <button
@@ -676,6 +695,106 @@ export function MarketingView() {
               ))}
             </div>
           </div>
+
+          {promosSubTab === 'page_config' && (
+            <section className="restavo-surface max-w-3xl p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-semibold" style={{ color: 'var(--restavo-heading)' }}>
+                    Тексты и блоки страницы акций (/aktsii)
+                  </h3>
+                  <p className="text-xs mt-0.5" style={{ color: 'var(--restavo-muted)' }}>
+                    Управляет заголовками и отображаемыми блоками на витринной странице акций
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={!isPromosPageDirty}
+                  onClick={() => {
+                    setStorefrontConfig((prev) => ({ ...prev, promosPageConfig: promosPageDraft }));
+                    notifySuccess('Настройки страницы акций сохранены', 'Изменения применены на /aktsii');
+                  }}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold transition-opacity hover:opacity-90 disabled:opacity-45"
+                  style={{
+                    backgroundColor: 'var(--restavo-accent)',
+                    color: 'var(--restavo-accent-contrast)',
+                  }}
+                >
+                  <CheckCircleIcon size={14} />
+                  Сохранить
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                <div>
+                  <label htmlFor="mk-promo-title" className="mb-1 block text-xs" style={{ color: 'var(--restavo-muted)' }}>
+                    Заголовок страницы акций
+                  </label>
+                  <input
+                    id="mk-promo-title"
+                    type="text"
+                    value={promosPageDraft.title}
+                    onChange={(e) => setPromosPageDraft((prev) => ({ ...prev, title: e.target.value }))}
+                    className="h-10 w-full rounded-xl px-3 text-sm outline-none"
+                    style={{
+                      backgroundColor: 'var(--restavo-section)',
+                      border: '1px solid var(--restavo-border)',
+                      color: 'var(--restavo-heading)',
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="mk-promo-sub" className="mb-1 block text-xs" style={{ color: 'var(--restavo-muted)' }}>
+                    Подзаголовок
+                  </label>
+                  <input
+                    id="mk-promo-sub"
+                    type="text"
+                    value={promosPageDraft.subtitle}
+                    onChange={(e) => setPromosPageDraft((prev) => ({ ...prev, subtitle: e.target.value }))}
+                    className="h-10 w-full rounded-xl px-3 text-sm outline-none"
+                    style={{
+                      backgroundColor: 'var(--restavo-section)',
+                      border: '1px solid var(--restavo-border)',
+                      color: 'var(--restavo-heading)',
+                    }}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
+                  {(
+                    [
+                      { key: 'showAutoDiscounts', label: 'Автоскидки' },
+                      { key: 'showPromoCodes', label: 'Промокоды' },
+                      { key: 'showGiftBlocks', label: 'Подарки от суммы' },
+                      { key: 'oneClickApply', label: 'Кнопка в корзину / применить' },
+                    ] as const
+                  ).map((toggle) => (
+                    <div
+                      key={toggle.key}
+                      className="flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5"
+                      style={{
+                        backgroundColor: 'var(--restavo-section)',
+                        border: '1px solid var(--restavo-border)',
+                      }}
+                    >
+                      <span className="text-xs font-medium" style={{ color: 'var(--restavo-heading)' }}>
+                        {toggle.label}
+                      </span>
+                      <Switch
+                        checked={Boolean(promosPageDraft[toggle.key])}
+                        onChange={(e) => {
+                          const checked = e.currentTarget.checked;
+                          setPromosPageDraft((prev) => ({ ...prev, [toggle.key]: checked }));
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
 
           {promosSubTab === 'matrix' && (
             <PromotionCompatibilityTab

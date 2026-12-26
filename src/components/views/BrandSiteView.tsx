@@ -3,13 +3,11 @@ import { Switch } from '@mantine/core';
 import { usePlatform } from '../../context/PlatformContext';
 import { usePersistedTab } from '../../hooks/usePersistedTab';
 import { useUnsavedChanges } from '../../context/UnsavedChangesContext';
-import { DEFAULT_PROMOS_PAGE_CONFIG } from '../../data/seedData';
 import type {
   BrandSettings,
   HeroBannerAction,
   HeroBannerStyle,
   HomepageSectionId,
-  PromosPageConfig,
   SocialChannelItem,
   SocialChannelType,
   StorefrontBanner,
@@ -138,11 +136,11 @@ export function BrandSiteView() {
     notifySuccess,
   } = usePlatform();
 
-  const [tab, setTab] = usePersistedTab<'brand' | 'home' | 'promos'>({
+  const [tab, setTab] = usePersistedTab<'brand' | 'home'>({
     storageKey: 'brand_site_tab',
     queryParam: 'tab',
     defaultValue: 'brand',
-    allowedValues: ['brand', 'home', 'promos'],
+    allowedValues: ['brand', 'home'],
   });
 
   const [brandDraft, setBrandDraft] = useState<BrandSettings>(() => ({
@@ -215,17 +213,6 @@ export function BrandSiteView() {
       next.splice(target, 0, moved);
       return next;
     });
-  };
-
-  const promosCfg: PromosPageConfig = sfDraft.promosPageConfig ?? DEFAULT_PROMOS_PAGE_CONFIG;
-  const updatePromos = (patch: Partial<PromosPageConfig>) => {
-    setSfDraft((prev) => ({
-      ...prev,
-      promosPageConfig: {
-        ...(prev.promosPageConfig ?? DEFAULT_PROMOS_PAGE_CONFIG),
-        ...patch,
-      },
-    }));
   };
 
   const orderedSections: HomepageSectionId[] = useMemo(() => {
@@ -304,7 +291,7 @@ export function BrandSiteView() {
             Бренд и витрина
           </h2>
           <p className="text-sm" style={{ color: 'var(--restavo-muted)' }}>
-            Название, контакты, соцсети, логотип, главный баннер, порядок секций и тексты страницы акций
+            Название, контакты, соцсети, логотип, главный баннер и порядок секций главной страницы
           </p>
         </div>
 
@@ -351,7 +338,6 @@ export function BrandSiteView() {
           [
             { id: 'brand', label: 'Бренд и контакты' },
             { id: 'home', label: 'Главный экран и секции' },
-            { id: 'promos', label: 'Страница акций' },
           ] as const
         ).map((item) => {
           const active = tab === item.id;
@@ -962,85 +948,6 @@ export function BrandSiteView() {
         </div>
       )}
 
-      {/* TAB 3: Promos Page Texts & Toggles */}
-      {tab === 'promos' && (
-        <section className="restavo-surface max-w-3xl p-5 space-y-4">
-          <div>
-            <h3 className="text-base font-semibold" style={{ color: 'var(--restavo-heading)' }}>
-              Тексты и блоки страницы акций
-            </h3>
-            <p className="text-xs mt-0.5" style={{ color: 'var(--restavo-muted)' }}>
-              Управляет заголовками и отображаемыми блоками на странице /aktsii
-            </p>
-          </div>
-
-          <div className="space-y-3">
-            <div>
-              <label htmlFor="bs-promo-title" className="mb-1 block text-xs" style={{ color: 'var(--restavo-muted)' }}>
-                Заголовок страницы акций
-              </label>
-              <input
-                id="bs-promo-title"
-                type="text"
-                value={promosCfg.title}
-                onChange={(e) => updatePromos({ title: e.target.value })}
-                className="h-10 w-full rounded-xl px-3 text-sm outline-none"
-                style={{
-                  backgroundColor: 'var(--restavo-section)',
-                  border: '1px solid var(--restavo-border)',
-                  color: 'var(--restavo-heading)',
-                }}
-              />
-            </div>
-
-            <div>
-              <label htmlFor="bs-promo-sub" className="mb-1 block text-xs" style={{ color: 'var(--restavo-muted)' }}>
-                Подзаголовок
-              </label>
-              <input
-                id="bs-promo-sub"
-                type="text"
-                value={promosCfg.subtitle}
-                onChange={(e) => updatePromos({ subtitle: e.target.value })}
-                className="h-10 w-full rounded-xl px-3 text-sm outline-none"
-                style={{
-                  backgroundColor: 'var(--restavo-section)',
-                  border: '1px solid var(--restavo-border)',
-                  color: 'var(--restavo-heading)',
-                }}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
-              {(
-                [
-                  { key: 'showAutoDiscounts', label: 'Автоскидки' },
-                  { key: 'showPromoCodes', label: 'Промокоды' },
-                  { key: 'showGiftBlocks', label: 'Подарки от суммы' },
-                  { key: 'oneClickApply', label: 'Кнопка в корзину / применить' },
-                ] as const
-              ).map((toggle) => (
-                <div
-                  key={toggle.key}
-                  className="flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5"
-                  style={{
-                    backgroundColor: 'var(--restavo-section)',
-                    border: '1px solid var(--restavo-border)',
-                  }}
-                >
-                  <span className="text-xs font-medium" style={{ color: 'var(--restavo-heading)' }}>
-                    {toggle.label}
-                  </span>
-                  <Switch
-                    checked={Boolean(promosCfg[toggle.key])}
-                    onChange={(e) => updatePromos({ [toggle.key]: e.currentTarget.checked })}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
     </div>
   );
 }

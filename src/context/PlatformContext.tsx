@@ -548,8 +548,12 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     applyActiveSection,
   ]);
 
+  const hasPublicHydratedRef = useRef<boolean>(Boolean(INITIAL_SSR_PUBLIC));
+
   const refreshPublicStorefront = useCallback(async () => {
-    setIsHydratingPublic(true);
+    if (!hasPublicHydratedRef.current) {
+      setIsHydratingPublic(true);
+    }
     try {
       const data = await apiRequest<{
         branches: Branch[];
@@ -579,6 +583,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {
       console.error('Failed to load public storefront:', err);
     } finally {
+      hasPublicHydratedRef.current = true;
       setIsHydratingPublic(false);
     }
   }, []);

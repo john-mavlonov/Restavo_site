@@ -2,6 +2,7 @@ import React, { useId, useRef, useState } from 'react';
 import { Modal } from '@mantine/core';
 import { AppIcon } from '../icons/AppIcon';
 import { apiRequest, apiV1 } from '../../api/client';
+import { convertFileToWebpDataUrl } from '../../utils/imageWebp';
 import type { MediaAssetRecord } from '../../types/domain';
 
 const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
@@ -78,18 +79,7 @@ export function ImageUploadField({
 
     setUploading(true);
     try {
-      const dataBase64 = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          if (typeof reader.result === 'string') {
-            resolve(reader.result);
-          } else {
-            reject(new Error('Не удалось прочитать файл'));
-          }
-        };
-        reader.onerror = () => reject(new Error('Ошибка чтения файла с диска'));
-        reader.readAsDataURL(file);
-      });
+      const dataBase64 = await convertFileToWebpDataUrl(file);
 
       const res = await apiRequest<{ url: string; mimeType: string; sizeBytes: number }>(
         '/api/admin/uploads',

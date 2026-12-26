@@ -18,6 +18,7 @@ import type {
 } from '../../types/domain';
 import { ThemedSelect } from '../ui/ThemedSelect';
 import { ImageUploadField } from '../common/ImageUploadField';
+import { convertFileToWebpDataUrl } from '../../utils/imageWebp';
 
 const BLOCK_TYPE_LABELS: Record<ContentPageBlock['type'], string> = {
   summary: 'Коротко / Резюме',
@@ -69,6 +70,16 @@ export function PagesView() {
     allowedValues: ['pages', 'media', 'reviews', 'seo'],
   });
   const [autoFillingAlts, setAutoFillingAlts] = useState(false);
+  const [lightboxAsset, setLightboxAsset] = useState<MediaAssetRecord | null>(null);
+
+  useEffect(() => {
+    if (!lightboxAsset) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxAsset(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightboxAsset]);
   const [selectedId, setSelectedId] = useState<string>(pages[0]?.id ?? '');
   const [draftPage, setDraftPage] = useState<ContentPage | null>(pages[0] ?? null);
   const [isDirty, setIsDirty] = useState(false);
@@ -428,12 +439,7 @@ export function PagesView() {
     setUploadingMedia(true);
     setMediaError(null);
     try {
-      const dataBase64 = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result ?? ''));
-        reader.onerror = () => reject(new Error('Не удалось прочитать файл'));
-        reader.readAsDataURL(file);
-      });
+      const dataBase64 = await convertFileToWebpDataUrl(file);
       const res = await apiV1.uploadMediaAsset({
         dataBase64,
         folder: mediaUploadFolder,
@@ -1446,15 +1452,34 @@ export function PagesView() {
                 return (
                   <article key={asset.id} className="restavo-surface flex flex-col overflow-hidden">
                     <div
-                      className="relative flex h-44 items-center justify-center overflow-hidden"
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setLightboxAsset(asset)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setLightboxAsset(asset);
+                        }
+                      }}
+                      title="Нажмите, чтобы посмотреть изображение целиком"
+                      className="group relative flex h-44 cursor-zoom-in items-center justify-center overflow-hidden"
                       style={{ backgroundColor: 'var(--restavo-section)' }}
                     >
                       <img
                         src={asset.url}
                         alt={asset.altText || asset.filename}
-                        className="h-full w-full object-cover"
+                        className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
                         loading="lazy"
                       />
+                      <span
+                        className="pointer-events-none absolute bottom-2 left-2 rounded-lg px-2 py-0.5 text-[10px] font-semibold opacity-0 transition-opacity group-hover:opacity-100"
+                        style={{
+                          backgroundColor: 'rgba(15, 23, 42, 0.72)',
+                          color: '#FFFFFF',
+                        }}
+                      >
+                        Открыть целиком
+                      </span>
                       <span
                         className="font-mono-tabular absolute right-2 top-2 rounded-lg px-2 py-0.5 text-[10px] font-semibold"
                         style={{
@@ -2125,6 +2150,79 @@ export function PagesView() {
         </div>
       )}
 
+      {/* Fullscreen Media Lightbox Viewer */}
+      {lightboxAsset && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Просмотр изображения целиком"
+          className="fixed inset-0 z-[130] flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs sm:p-8"
+          onClick={() => setLightboxAsset(null)}
+        >
+          <div
+            className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl shadow-2xl"
+            style={{
+              backgroundColor: 'var(--restavo-surface)',
+              border: '1px solid var(--restavo-border)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              className="flex items-center justify-between gap-3 px-4 py-3"
+              style={{ borderBottom: '1px solid var(--restavo-border)' }}
+            >
+              <div className="min-w-0">
+                <div
+                  className="font-mono-tabular truncate text-xs font-semibold"
+                  style={{ color: 'var(--restavo-heading)' }}
+                >
+                  {lightboxAsset.filename}
+                </div>
+                <div className="text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
+                  {formatBytes(lightboxAsset.sizeBytes)} · {lightboxAsset.mimeType}
+                  {lightboxAsset.altText ? ` · Alt: ${lightboxAsset.altText}` : ''}
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => copyText(lightboxAsset.url, lightboxAsset.url)}
+                  className="rounded-lg px-2.5 py-1.5 text-xs font-semibold"
+                  style={{
+                    backgroundColor: 'var(--restavo-section)',
+                    border: '1px solid var(--restavo-border)',
+                    color: 'var(--restavo-heading)',
+                  }}
+                >
+                  Копировать URL
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLightboxAsset(null)}
+                  aria-label="Закрыть просмотр"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-sm font-bold"
+                  style={{
+                    backgroundColor: 'var(--restavo-section)',
+                    color: 'var(--restavo-heading)',
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+            <div
+              className="flex flex-1 items-center justify-center overflow-auto p-4"
+              style={{ backgroundColor: 'var(--restavo-section)' }}
+            >
+              <img
+                src={lightboxAsset.url}
+                alt={lightboxAsset.altText || lightboxAsset.filename}
+                className="max-h-[74vh] max-w-full rounded-xl object-contain"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
