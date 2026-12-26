@@ -678,17 +678,13 @@ export async function recalculateProductPopularity(
 
     const distinctInOrder = new Set<string>();
     for (const item of order.items) {
-      const entry = statsMap.get(item.productId) ?? {
-        units: 0,
-        ordersCount: 0,
-        revenue: 0,
-        coPurchase: new Map<string, number>(),
-      };
+      if (!productById.has(item.productId)) continue;
+      const entry = statsMap.get(item.productId);
+      if (!entry) continue;
       const qty = Math.max(0, Number(item.quantity ?? 0));
       const unitPrice = Math.max(0, Number(item.unitPrice ?? 0));
       entry.units += qty;
       entry.revenue += qty * unitPrice;
-      statsMap.set(item.productId, entry);
       distinctInOrder.add(item.productId);
     }
 
@@ -707,6 +703,7 @@ export async function recalculateProductPopularity(
   const records: ProductPopularityStatRecord[] = [];
 
   await db.transaction(async (tx) => {
+    await tx.query('DELETE FROM product_popularity_stats WHERE product_id NOT IN (SELECT id FROM products)');
     for (const [productId, st] of statsMap.entries()) {
       // Weighted real-sales popularity score: units * 10 + confirmedOrders * 25 + revenue / 250
       const score = Number((st.units * 10 + st.ordersCount * 25 + st.revenue / 250).toFixed(2));
@@ -777,17 +774,20 @@ export async function listProductPopularityStats(
     ),
   ]);
   const productById = new Map(products.map((p) => [p.id, p]));
-  return res.rows.map((r) => {
-    const co = safeParseJson<Record<string, number>>(r.co_purchase_json, {});
-    const topCo = Object.entries(co)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 5)
-      .map(([k]) => k);
-    const pid = String(r.product_id);
-    return {
-      productId: pid,
-      productName: productById.get(pid)?.name ?? pid,
-      confirmedUnitsSold: Number(r.confirmed_units_sold ?? 0),
+  return res.rows
+    .filter((r) => productById.has(String(r.product_id)))
+    .map((r) => {
+      const co = safeParseJson<Record<string, number>>(r.co_purchase_json, {});
+      const topCo = Object.entries(co)
+        .filter(([k]) => productById.has(k))
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+        .map(([k]) => k);
+      const pid = String(r.product_id);
+      return {
+        productId: pid,
+        productName: productById.get(pid)?.name ?? pid,
+        confirmedUnitsSold: Number(r.confirmed_units_sold ?? 0),
       confirmedOrdersCount: Number(r.confirmed_orders_count ?? 0),
       confirmedRevenue: Number(r.confirmed_revenue ?? 0),
       popularityScore: Number(r.popularity_score ?? 0),
