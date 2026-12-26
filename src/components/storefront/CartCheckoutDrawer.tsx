@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext';
 import type {
   AddressSuggestion,
   BonusProgramConfig,
@@ -213,6 +214,13 @@ export function CartCheckoutDrawer({
   presentation = 'drawer',
 }: CartCheckoutDrawerProps) {
   const [timePickerOpen, setTimePickerOpen] = useState(false);
+  const isCheckoutDirty =
+    opened &&
+    cart.length > 0 &&
+    !lastReceipt &&
+    (guestComment.trim().length > 0 ||
+      (!guestProfile && (guestName.trim().length > 0 || guestPhone.trim().length > 0)));
+  useUnsavedChanges('storefront_checkout_form', isCheckoutDirty, 'Оформление заказа');
   const [draftSlot, setDraftSlot] = useState<string>(selectedPreorderSlot);
   const [addressDropdownOpen, setAddressDropdownOpen] = useState(false);
 

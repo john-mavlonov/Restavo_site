@@ -12,6 +12,7 @@ import { AppIcon } from '../icons/AppIcon';
 import { StarShineIcon } from '../icons/SolarIcons';
 import { ThemedSelect } from '../ui/ThemedSelect';
 import { usePlatform } from '../../context/PlatformContext';
+import { usePersistedTab } from '../../hooks/usePersistedTab';
 import { apiV1, getAuthToken } from '../../api/client';
 import type {
   AnalyticsPeriodKey,
@@ -38,7 +39,12 @@ export function AnalyticsView() {
     notifyInfo,
   } = usePlatform();
 
-  const [tab, setTab] = useState<'overview' | 'finance' | 'sla' | 'trackers'>('overview');
+  const [tab, setTab] = usePersistedTab<'overview' | 'finance' | 'sla' | 'trackers'>({
+    storageKey: 'analytics_tab',
+    queryParam: 'tab',
+    defaultValue: 'overview',
+    allowedValues: ['overview', 'finance', 'sla', 'trackers'],
+  });
   const [period, setPeriod] = useState<AnalyticsPeriodKey>('all');
   const [aiOpen, setAiOpen] = useState(false);
   const [summary, setSummary] = useState<AnalyticsSummarySnapshot | null>(null);

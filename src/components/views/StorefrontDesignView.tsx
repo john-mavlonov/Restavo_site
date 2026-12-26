@@ -23,6 +23,8 @@ import {
   UploadMinimalisticIcon,
 } from '../icons/SolarIcons';
 import { usePlatform } from '../../context/PlatformContext';
+import { usePersistedTab } from '../../hooks/usePersistedTab';
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext';
 import type {
   ActiveNavStyle,
   BrandNameStyle,
@@ -199,7 +201,13 @@ export function StorefrontDesignView() {
     }
   }, []);
 
-  const [tab, setTab] = useState<'brand' | 'sections' | 'sa_themes'>('brand');
+  const [tab, setTab] = usePersistedTab<'brand' | 'sections' | 'sa_themes'>({
+    storageKey: 'storefront_design_tab',
+    queryParam: 'tab',
+    defaultValue: 'brand',
+    allowedValues: ['brand', 'sections', 'sa_themes'],
+  });
+  useUnsavedChanges('storefront_design_draft', hasLocalDraftChanges, 'Черновик дизайна витрины');
   const [saColorEditMode, setSaColorEditMode] = useState<'light' | 'dark'>('light');
   const [colorGroup, setColorGroup] = useState<ColorGroupId>('surfaces');
   const [previewDevice, setPreviewDevice] = useState<'desktop' | 'phone'>('desktop');

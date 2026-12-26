@@ -3,6 +3,7 @@ import type { AddressSuggestion, DeliveryCheckResult } from '../../types/domain'
 import type { StorefrontPalette } from './storefrontTypes';
 import { AddressAutocompleteInput } from './AddressAutocompleteInput';
 import { CloseMarkIcon, DangerTriangleIcon, MapPointWaveIcon } from '../icons/SolarIcons';
+import { useUnsavedChanges, useUnsavedChangesContext } from '../../context/UnsavedChangesContext';
 
 export interface UnifiedAddressFormValues {
   address: string;
@@ -53,6 +54,21 @@ export function UnifiedAddressModal({
   const [lat, setLat] = useState<number | null>(initialValues?.lat ?? null);
   const [lon, setLon] = useState<number | null>(initialValues?.lon ?? null);
   const [localError, setLocalError] = useState<string | null>(null);
+  const { confirmIfDirty } = useUnsavedChangesContext();
+
+  const isAddressDirty =
+    opened &&
+    (address !== (initialValues?.address ?? '') ||
+      entrance !== (initialValues?.entrance ?? '') ||
+      apartment !== (initialValues?.apartment ?? '') ||
+      intercom !== (initialValues?.intercom ?? '') ||
+      floor !== (initialValues?.floor ?? '') ||
+      comment !== (initialValues?.comment ?? ''));
+  useUnsavedChanges('storefront_address_modal', isAddressDirty, 'Форма адреса доставки');
+
+  const handleRequestClose = () => {
+    confirmIfDirty(onClose, ['storefront_address_modal']);
+  };
 
   useEffect(() => {
     if (!opened) return;
@@ -106,7 +122,7 @@ export function UnifiedAddressModal({
   return (
     <div
       className="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 p-3 backdrop-blur-xs sm:p-5"
-      onClick={onClose}
+      onClick={handleRequestClose}
     >
       <div
         role="dialog"

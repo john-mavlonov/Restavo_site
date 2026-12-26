@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Switch } from '@mantine/core';
 import { apiV1 } from '../../api/client';
 import { usePlatform } from '../../context/PlatformContext';
+import { usePersistedTab } from '../../hooks/usePersistedTab';
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext';
 import type {
   BonusCashbackRuleOverride,
   BonusExpirationMode,
@@ -65,9 +67,16 @@ export function LoyaltyHubSection() {
     notifyInfo,
   } = usePlatform();
 
-  const [subTab, setSubTab] = useState<'rules' | 'ledger' | 'mass' | 'referrals'>('rules');
+  const [subTab, setSubTab] = usePersistedTab<'rules' | 'ledger' | 'mass' | 'referrals'>({
+    storageKey: 'loyalty_sub_tab',
+    queryParam: 'sub',
+    defaultValue: 'rules',
+    allowedValues: ['rules', 'ledger', 'mass', 'referrals'],
+  });
   const [draft, setDraft] = useState<BonusProgramConfig>(bonusProgram);
   const [savingProgram, setSavingProgram] = useState(false);
+  const isLoyaltyDirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(bonusProgram), [draft, bonusProgram]);
+  useUnsavedChanges('loyalty_program_draft', isLoyaltyDirty, 'Настройки программы лояльности');
 
   // Simulator state (ARC-127)
   const [simPaidSpent, setSimPaidSpent] = useState(18500);

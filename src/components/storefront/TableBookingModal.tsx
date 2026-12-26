@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiV1 } from '../../api/client';
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext';
 import { ThemedSelect } from '../ui/ThemedSelect';
 import {
   AltArrowLeftIcon,
@@ -273,13 +274,21 @@ export function TableBookingModal({
   const [guestName, setGuestName] = useState<string>(initialGuestName);
   const [guestPhone, setGuestPhone] = useState<string>(initialGuestPhone);
   const [comment, setComment] = useState<string>('');
+  const [confirmed, setConfirmed] = useState<PublicReservationSummary | null>(null);
+  const isBookingDirty =
+    opened &&
+    !confirmed &&
+    mode === 'book' &&
+    (comment.trim().length > 0 ||
+      guestName.trim() !== initialGuestName.trim() ||
+      guestPhone.trim() !== initialGuestPhone.trim());
+  useUnsavedChanges('storefront_table_booking', isBookingDirty, 'Форма бронирования столика');
 
   const [availability, setAvailability] = useState<PublicReservationAvailabilityResponse | null>(null);
   const [checkingSlots, setCheckingSlots] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [confirmed, setConfirmed] = useState<PublicReservationSummary | null>(null);
   const [confirmedPhoneLast4, setConfirmedPhoneLast4] = useState<string>('');
   const [confirmingCancel, setConfirmingCancel] = useState<boolean>(false);
   const [cancelling, setCancelling] = useState<boolean>(false);

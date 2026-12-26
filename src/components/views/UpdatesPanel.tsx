@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Switch } from '@mantine/core';
 import { apiV1 } from '../../api/client';
+import { useUnsavedChangesContext } from '../../context/UnsavedChangesContext';
 import {
   CalendarIcon,
   CheckCircleIcon,
@@ -121,6 +122,7 @@ export function UpdatesPanel({
   const [applyingTag, setApplyingTag] = useState<string | null>(null);
   const [reloadCountdown, setReloadCountdown] = useState<number | null>(null);
   const consoleRef = useRef<HTMLPreElement | null>(null);
+  const { allowNextUnload } = useUnsavedChangesContext();
 
   const isUpdating = Boolean(applyingTag) || progress?.status === 'running' || polling;
 
@@ -210,6 +212,7 @@ export function UpdatesPanel({
   useEffect(() => {
     if (reloadCountdown === null) return;
     if (reloadCountdown <= 0) {
+      allowNextUnload();
       window.location.reload();
       return;
     }
@@ -217,7 +220,7 @@ export function UpdatesPanel({
       setReloadCountdown((c) => (c !== null ? c - 1 : null));
     }, 1000);
     return () => window.clearTimeout(t);
-  }, [reloadCountdown]);
+  }, [reloadCountdown, allowNextUnload]);
 
   const handleCheckNow = async () => {
     if (isUpdating) return;

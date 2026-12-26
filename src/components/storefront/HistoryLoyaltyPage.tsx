@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { apiV1, apiRequest } from '../../api/client';
+import { usePersistedTab } from '../../hooks/usePersistedTab';
 import type {
   BonusProgramConfig,
   CustomerAddressRecord,
@@ -154,10 +155,17 @@ export function HistoryLoyaltyPage({
   const [formattedPhone, setFormattedPhone] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [section, setSection] = useState<ProfileSectionKey>(
-    (initialSection as ProfileSectionKey) || 'overview',
-  );
-  const [ordersTab, setOrdersTab] = useState<'orders' | 'bookings'>(initialOrdersTab || 'orders');
+  const [section, setSection] = usePersistedTab<ProfileSectionKey>({
+    storageKey: 'storefront_profile_section',
+    queryParam: 'view',
+    defaultValue: (initialSection as ProfileSectionKey) || 'overview',
+  });
+  const [ordersTab, setOrdersTab] = usePersistedTab<'orders' | 'bookings'>({
+    storageKey: 'storefront_profile_orders_tab',
+    queryParam: 'tab',
+    defaultValue: initialOrdersTab || 'orders',
+    allowedValues: ['orders', 'bookings'],
+  });
   const [bookingHistory, setBookingHistory] = useState<StoredBookingHistoryItem[]>(readBookingHistory);
   const [bookingActionCode, setBookingActionCode] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);

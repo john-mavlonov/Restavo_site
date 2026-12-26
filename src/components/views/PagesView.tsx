@@ -3,6 +3,8 @@ import { Switch } from '@mantine/core';
 import { AppIcon } from '../icons/AppIcon';
 import { AddCircleIcon } from '../icons/SolarIcons';
 import { usePlatform } from '../../context/PlatformContext';
+import { usePersistedTab } from '../../hooks/usePersistedTab';
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext';
 import { ApiError, apiRequest, apiV1 } from '../../api/client';
 import type {
   ContentPage,
@@ -55,13 +57,24 @@ function formatBytes(bytes: number): string {
 
 export function PagesView() {
   const { pages, refreshAdminWorkspace, notifySuccess } = usePlatform();
-  const [sectionTab, setSectionTab] = useState<
+  const [sectionTab, setSectionTab] = usePersistedTab<
     'pages' | 'redirects' | 'menus' | 'blocks' | 'media' | 'reviews' | 'seo'
-  >('pages');
+  >({
+    storageKey: 'pages_section_tab',
+    queryParam: 'tab',
+    defaultValue: 'pages',
+    allowedValues: ['pages', 'redirects', 'menus', 'blocks', 'media', 'reviews', 'seo'],
+  });
   const [selectedId, setSelectedId] = useState<string>(pages[0]?.id ?? '');
   const [draftPage, setDraftPage] = useState<ContentPage | null>(pages[0] ?? null);
   const [isDirty, setIsDirty] = useState(false);
-  const [mode, setMode] = useState<'edit' | 'preview' | 'revisions'>('edit');
+  useUnsavedChanges('pages_cms_editor', isDirty, `Редактор страницы «${draftPage?.title || 'Без названия'}»`);
+  const [mode, setMode] = usePersistedTab<'edit' | 'preview' | 'revisions'>({
+    storageKey: 'pages_editor_mode',
+    queryParam: 'mode',
+    defaultValue: 'edit',
+    allowedValues: ['edit', 'preview', 'revisions'],
+  });
 
   // CMS page save, revisions & delete state
   const [savingPage, setSavingPage] = useState(false);

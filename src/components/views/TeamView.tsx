@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { apiRequest, apiV1 } from '../../api/client';
 import { usePlatform } from '../../context/PlatformContext';
+import { usePersistedTab } from '../../hooks/usePersistedTab';
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext';
 import type {
   MfaEnrollmentStartResponse,
   MfaStatusView,
@@ -49,13 +51,18 @@ export function TeamView() {
     notifyInfo,
   } = usePlatform();
 
-  const [activeTab, setActiveTab] = useState<TeamTab>('members');
+  const [activeTab, setActiveTab] = usePersistedTab<TeamTab>({
+    storageKey: 'team_tab',
+    queryParam: 'tab',
+    defaultValue: 'members',
+  });
   const [createMode, setCreateMode] = useState<'direct' | 'invite'>('direct');
 
   // Direct create / invite form
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  useUnsavedChanges('team_create_form', Boolean(name.trim() || email.trim() || password.trim()), 'Форма добавления сотрудника');
   const [selectedRbacRoleId, setSelectedRbacRoleId] = useState<string>('role_branch_manager');
   const [rbacCatalog, setRbacCatalog] = useState<RbacCatalogPayload | null>(null);
   const [assignedBranches, setAssignedBranches] = useState<string[]>([branches[0]?.id ?? 'br-nevsky']);

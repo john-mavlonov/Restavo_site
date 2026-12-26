@@ -10,6 +10,7 @@ import {
 import { AppIcon } from '../icons/AppIcon';
 import { apiV1 } from '../../api/client';
 import { usePlatform } from '../../context/PlatformContext';
+import { usePersistedTab } from '../../hooks/usePersistedTab';
 import type {
   FulfillmentType,
   ManualOrderPricePolicy,
@@ -115,7 +116,12 @@ export function OrdersBoardView() {
     refreshAdminWorkspace,
   } = usePlatform();
 
-  const [viewMode, setViewMode] = useState<'kanban' | 'table' | 'kds' | 'courier' | 'stock' | 'shifts'>('kanban');
+  const [viewMode, setViewMode] = usePersistedTab<'kanban' | 'table' | 'kds' | 'courier' | 'stock' | 'shifts'>({
+    storageKey: 'orders_view_mode',
+    queryParam: 'tab',
+    defaultValue: 'kanban',
+    allowedValues: ['kanban', 'table', 'kds', 'courier', 'stock', 'shifts'],
+  });
   const [kdsFullscreen, setKdsFullscreen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { CheckCircleIcon, MoonIcon, Sun2Icon } from '../icons/SolarIcons';
 import { apiV1 } from '../../api/client';
 import { usePlatform } from '../../context/PlatformContext';
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext';
 import type {
   CartCheckoutPolicy,
   CheckoutFlowMode,
@@ -54,16 +55,25 @@ export function SettingsView() {
   >([]);
 
   const [cartPolicy, setCartPolicy] = useState<CartCheckoutPolicy>(DEFAULT_CART_CHECKOUT_POLICY);
+  const [savedCartPolicy, setSavedCartPolicy] = useState<CartCheckoutPolicy>(DEFAULT_CART_CHECKOUT_POLICY);
   const [savingCartPolicy, setSavingCartPolicy] = useState(false);
   const [checkoutPolicy, setCheckoutPolicy] = useState<CheckoutPolicyConfig>(INITIAL_CHECKOUT_POLICY);
+  const [savedCheckoutPolicy, setSavedCheckoutPolicy] = useState<CheckoutPolicyConfig>(INITIAL_CHECKOUT_POLICY);
   const [savingCheckoutPolicy, setSavingCheckoutPolicy] = useState(false);
+  const isSettingsDirty =
+    JSON.stringify(cartPolicy) !== JSON.stringify(savedCartPolicy) ||
+    JSON.stringify(checkoutPolicy) !== JSON.stringify(savedCheckoutPolicy);
+  useUnsavedChanges('settings_policies', isSettingsDirty, 'Настройки политик корзины и чекаута');
 
   useEffect(() => {
     let active = true;
     apiV1
       .getAdminCartPolicy()
       .then((res) => {
-        if (active && res.policy) setCartPolicy(res.policy);
+        if (active && res.policy) {
+          setCartPolicy(res.policy);
+          setSavedCartPolicy(res.policy);
+        }
       })
       .catch(() => {
         // default fallback
@@ -71,7 +81,10 @@ export function SettingsView() {
     apiV1
       .getAdminCheckoutPolicy()
       .then((res) => {
-        if (active && res.policy) setCheckoutPolicy(res.policy);
+        if (active && res.policy) {
+          setCheckoutPolicy(res.policy);
+          setSavedCheckoutPolicy(res.policy);
+        }
       })
       .catch(() => {
         // default fallback
@@ -94,6 +107,7 @@ export function SettingsView() {
     try {
       const res = await apiV1.saveAdminCartPolicy(cartPolicy);
       setCartPolicy(res.policy);
+      setSavedCartPolicy(res.policy);
       notifySuccess(
         'Политика корзины сохранена',
         'Пороги ревалидации, правила повтора заказа и предупреждение об аллергенах обновлены',
@@ -110,6 +124,7 @@ export function SettingsView() {
     try {
       const res = await apiV1.saveAdminCheckoutPolicy(checkoutPolicy);
       setCheckoutPolicy(res.policy);
+      setSavedCheckoutPolicy(res.policy);
       notifySuccess(
         'Настройки оформления заказа сохранены',
         `TTL расчёта: ${res.policy.quoteTtlMinutes} мин · резерв оплаты: ${res.policy.paymentHoldTtlMinutes} мин`,

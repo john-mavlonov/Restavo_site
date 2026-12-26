@@ -40,6 +40,7 @@ import {
   INITIAL_STOREFRONT_CONFIG,
 } from '../data/seedData';
 import { ADMIN_THEME_PRESETS, buildAdminCssVars } from '../utils/themeEngine';
+import { useUnsavedChangesContext } from './UnsavedChangesContext';
 
 export type AppRoute = 'storefront' | 'admin';
 
@@ -281,8 +282,13 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
   const [sseConnected, setSseConnected] = useState(false);
   const [lastRemoteOrderTimestamp, setLastRemoteOrderTimestamp] = useState(0);
 
+  const { confirmIfDirty } = useUnsavedChangesContext();
+
   const [activeSection, setActiveSectionState] = useState<NavSectionId>(() => {
     try {
+      const params = new URLSearchParams(window.location.search);
+      const fromUrl = params.get('section') as NavSectionId | null;
+      if (fromUrl && fromUrl !== ('journal' as string)) return fromUrl;
       const saved = window.sessionStorage.getItem('restavo_admin_section_v1') as NavSectionId | null;
       if (saved && saved !== ('journal' as string)) return saved;
     } catch {
@@ -290,14 +296,50 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     }
     return 'dashboard';
   });
-  const setActiveSection = useCallback((next: NavSectionId) => {
+
+  const applyActiveSection = useCallback((next: NavSectionId, clearSubParams: boolean) => {
     setActiveSectionState(next);
     try {
       window.sessionStorage.setItem('restavo_admin_section_v1', next);
+      if (window.location.pathname.startsWith('/admin')) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('section', next);
+        if (clearSubParams) {
+          url.searchParams.delete('tab');
+          url.searchParams.delete('sub');
+          url.searchParams.delete('mode');
+          url.searchParams.delete('view');
+        }
+        window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+      }
     } catch {
       // ignore storage failure
     }
   }, []);
+
+  const setActiveSection = useCallback(
+    (next: NavSectionId) => {
+      if (next === activeSection) return;
+      confirmIfDirty(() => {
+        applyActiveSection(next, true);
+      });
+    },
+    [activeSection, confirmIfDirty, applyActiveSection],
+  );
+
+  // Sync current section into URL on mount when inside /admin
+  useEffect(() => {
+    if (appRoute !== 'admin') return;
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get('section') !== activeSection) {
+        url.searchParams.set('section', activeSection);
+        window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+      }
+    } catch {
+      // ignore
+    }
+  }, [appRoute, activeSection]);
   const [previewRoleOverride, setPreviewRoleOverride] = useState<UserRole | null>(null);
   const [viewAsOwner, setViewAsOwner] = useState(false);
   const [selectedBranchId, setSelectedBranchId] = useState<string | 'all'>('all');
@@ -430,19 +472,20 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [authUser, appRoute]);
 
-  // Guard active section when role changes
+  // Guard active section when role changes (wait until admin auth hydration completes!)
   useEffect(() => {
+    if (isHydratingAdmin || !authUser) return;
     if (effectiveRole === 'BRANCH_MANAGER') {
       if (activeSection !== 'orders' && activeSection !== 'products' && activeSection !== 'dashboard') {
-        setActiveSection('orders');
+        applyActiveSection('orders', true);
       }
       if (selectedBranchId === 'all' && currentManagerBranchIds[0]) {
         setSelectedBranchId(currentManagerBranchIds[0]);
       }
-    } else if (effectiveRole === 'OWNER' && activeSection === 'superadmin') {
-      setActiveSection('dashboard');
+    } else if (effectiveRole === 'OWNER' && (activeSection === 'superadmin' || activeSection === 'integrations')) {
+      applyActiveSection('dashboard', true);
     }
-  }, [effectiveRole, activeSection, selectedBranchId, currentManagerBranchIds]);
+  }, [isHydratingAdmin, authUser, effectiveRole, activeSection, selectedBranchId, currentManagerBranchIds, applyActiveSection]);
 
   const refreshPublicStorefront = useCallback(async () => {
     setIsHydratingPublic(true);

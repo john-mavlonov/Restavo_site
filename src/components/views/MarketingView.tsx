@@ -11,6 +11,8 @@ import {
   Tuning2Icon,
 } from '../icons/SolarIcons';
 import { usePlatform } from '../../context/PlatformContext';
+import { usePersistedTab } from '../../hooks/usePersistedTab';
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext';
 import type {
   BonusLotRecord,
   BonusTransaction,
@@ -133,10 +135,20 @@ export function MarketingView() {
     notifyInfo,
   } = usePlatform();
 
-  const [activeTab, setActiveTab] = useState<
+  const [activeTab, setActiveTab] = usePersistedTab<
     'promos' | 'codes' | 'bonus' | 'rfm' | 'campaigns' | 'automations' | 'channels'
-  >('promos');
-  const [promosSubTab, setPromosSubTab] = useState<'rules' | 'matrix' | 'combos'>('rules');
+  >({
+    storageKey: 'marketing_tab',
+    queryParam: 'tab',
+    defaultValue: 'promos',
+    allowedValues: ['promos', 'codes', 'bonus', 'rfm', 'campaigns', 'automations', 'channels'],
+  });
+  const [promosSubTab, setPromosSubTab] = usePersistedTab<'rules' | 'matrix' | 'combos'>({
+    storageKey: 'marketing_promos_sub',
+    queryParam: 'sub',
+    defaultValue: 'rules',
+    allowedValues: ['rules', 'matrix', 'combos'],
+  });
 
   // ---------------- TAB 1: SERVER-AUTHORITATIVE PROMOTIONS, MATRIX & COMBOS ----------------
   const [livePromotions, setLivePromotions] = useState<PromotionWithStats[] | null>(null);
@@ -152,6 +164,7 @@ export function MarketingView() {
   const [editingPromoId, setEditingPromoId] = useState<string | null>(null);
   const [draftPromo, setDraftPromo] = useState<Partial<PromotionRule>>(createEmptyPromoDraft);
   const [promoSaving, setPromoSaving] = useState(false);
+  useUnsavedChanges('marketing_promo_wizard', wizardOpen, 'Мастер создания/редактирования акции');
 
   // ---------------- TAB 3: CUSTOMERS & RFM ----------------
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);

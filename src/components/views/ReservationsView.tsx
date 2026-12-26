@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Modal, Switch } from '@mantine/core';
 import { apiV1 } from '../../api/client';
 import { usePlatform } from '../../context/PlatformContext';
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext';
 import type { ReservationSettings } from '../../types/domain';
 import { ReservationsHostessPanel } from '../branches/ReservationsHostessPanel';
 import { TimeWheelInput } from '../ui/TimeWheelInput';
@@ -72,9 +73,15 @@ export function ReservationsView() {
   const { branches, notifySuccess } = usePlatform();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settings, setSettings] = useState<ReservationSettings>(DEFAULT_SETTINGS);
+  const [savedSettings, setSavedSettings] = useState<ReservationSettings>(DEFAULT_SETTINGS);
   const [loadingSettings, setLoadingSettings] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
   const [newDurationInput, setNewDurationInput] = useState('');
+  const isResSettingsDirty = useMemo(
+    () => settingsOpen && !loadingSettings && JSON.stringify(settings) !== JSON.stringify(savedSettings),
+    [settingsOpen, loadingSettings, settings, savedSettings],
+  );
+  useUnsavedChanges('reservations_settings', isResSettingsDirty, 'Настройки бронирования столиков');
 
   const now = useMemo(() => new Date(), []);
   const [calYear, setCalYear] = useState(now.getFullYear());
@@ -84,7 +91,10 @@ export function ReservationsView() {
     setLoadingSettings(true);
     try {
       const res = await apiV1.getAdminReservationSettings();
-      if (res.settings) setSettings(res.settings);
+      if (res.settings) {
+        setSettings(res.settings);
+        setSavedSettings(res.settings);
+      }
     } catch (err) {
       console.error('Failed to load reservation settings:', err);
     } finally {
@@ -101,6 +111,7 @@ export function ReservationsView() {
     try {
       const res = await apiV1.updateAdminReservationSettings(settings);
       setSettings(res.settings);
+      setSavedSettings(res.settings);
       notifySuccess('Настройки бронирования сохранены');
       setSettingsOpen(false);
     } catch (err) {

@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Modal, Switch } from '@mantine/core';
 import { apiRequest } from '../../api/client';
 import { usePlatform } from '../../context/PlatformContext';
+import { usePersistedTab } from '../../hooks/usePersistedTab';
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext';
 import { IconProvider, IconScope, useIconSystem } from '../../context/IconContext';
 import { AppIcon } from '../icons/AppIcon';
 import { SvgAstRenderer } from '../icons/SvgAstRenderer';
@@ -89,10 +91,19 @@ export function IconsManagerView() {
   const { notifySuccess, notifyInfo } = usePlatform();
   const { applyBundle } = useIconSystem();
 
-  const [activeTab, setActiveTab] = useState<StudioTab>('general');
+  const [activeTab, setActiveTab] = usePersistedTab<StudioTab>({
+    storageKey: 'icons_studio_tab',
+    queryParam: 'tab',
+    defaultValue: 'general',
+  });
   const [loading, setLoading] = useState(true);
   const [publishedConfig, setPublishedConfig] = useState<IconSystemConfig>(DEFAULT_ICON_SYSTEM_CONFIG);
   const [workingConfig, setWorkingConfig] = useState<IconSystemConfig>(DEFAULT_ICON_SYSTEM_CONFIG);
+  const isIconsDirty = useMemo(
+    () => !loading && JSON.stringify(workingConfig) !== JSON.stringify(publishedConfig),
+    [loading, workingConfig, publishedConfig],
+  );
+  useUnsavedChanges('icons_studio_draft', isIconsDirty, 'Черновик настроек иконок');
   const [hasServerDraft, setHasServerDraft] = useState(false);
 
   const [stateBundle, setStateBundle] = useState<IconBundleResponse | null>(null);

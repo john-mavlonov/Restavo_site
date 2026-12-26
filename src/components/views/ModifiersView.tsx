@@ -15,6 +15,8 @@ import {
   Tuning2Icon,
 } from '../icons/SolarIcons';
 import { usePlatform } from '../../context/PlatformContext';
+import { usePersistedTab } from '../../hooks/usePersistedTab';
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext';
 import type {
   ModifierAiSuggestionResult,
   ModifierDisplaySettings,
@@ -94,7 +96,11 @@ export function ModifiersView() {
     refreshAdminWorkspace,
   } = usePlatform();
 
-  const [mainTab, setMainTab] = useState<MainTab>('registry');
+  const [mainTab, setMainTab] = usePersistedTab<MainTab>({
+    storageKey: 'modifiers_main_tab',
+    queryParam: 'tab',
+    defaultValue: 'registry',
+  });
   const [items, setItems] = useState<ModifierGroupListItem[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [errorGroupsCount, setErrorGroupsCount] = useState(0);
@@ -122,6 +128,7 @@ export function ModifiersView() {
   const [editorTab, setEditorTab] = useState<EditorTab>('rules');
   const [draft, setDraft] = useState<ModifierGroup | null>(null);
   const [savingDraft, setSavingDraft] = useState(false);
+  useUnsavedChanges('modifiers_editor', editorOpen && Boolean(draft), 'Редактор группы модификаторов');
   const [expandedOptionId, setExpandedOptionId] = useState<string | null>(null);
   const [newOptionName, setNewOptionName] = useState('');
   const [newOptionPrice, setNewOptionPrice] = useState(60);

@@ -1,6 +1,7 @@
 import React from 'react';
 import { createTheme, MantineProvider } from '@mantine/core';
 import { PlatformProvider, usePlatform } from './context/PlatformContext';
+import { UnsavedChangesProvider } from './context/UnsavedChangesContext';
 import { IconProvider } from './context/IconContext';
 import { ToastViewport } from './components/ui/ToastViewport';
 import { PublicStorefrontPage } from './components/storefront/PublicStorefrontPage';
@@ -108,9 +109,11 @@ function AdminWorkspaceRouter() {
 export default function App() {
   return (
     <IconProvider>
-      <PlatformProvider>
-        <AdminWorkspaceRouter />
-      </PlatformProvider>
+      <UnsavedChangesProvider>
+        <PlatformProvider>
+          <AdminWorkspaceRouter />
+        </PlatformProvider>
+      </UnsavedChangesProvider>
     </IconProvider>
   );
 }

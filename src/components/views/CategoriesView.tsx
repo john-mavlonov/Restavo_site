@@ -3,6 +3,7 @@ import { Drawer, Switch } from '@mantine/core';
 import { AddCircleIcon, TrashBinTrashIcon } from '../icons/SolarIcons';
 import { AppIcon } from '../icons/AppIcon';
 import { usePlatform } from '../../context/PlatformContext';
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext';
 import type { Category, EntityDependencyMap } from '../../types/domain';
 import { ThemedCheckbox } from '../ui/ThemedCheckbox';
 import { ThemedSelect } from '../ui/ThemedSelect';
@@ -14,6 +15,15 @@ import { notifyError } from '../../utils/toastBus';
 export function CategoriesView() {
   const { categories, setCategories, products, modifierGroups, notifySuccess, refreshAdminWorkspace } = usePlatform();
   const [editing, setEditing] = useState<Category | null>(null);
+  const isCategoryDirty = Boolean(
+    editing &&
+      (() => {
+        const orig = categories.find((c) => c.id === editing.id);
+        if (!orig) return Boolean(editing.name.trim());
+        return JSON.stringify(editing) !== JSON.stringify(orig);
+      })(),
+  );
+  useUnsavedChanges('categories_editor', isCategoryDirty, `Категория «${editing?.name || 'Новая категория'}»`);
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
   const [deleteDeps, setDeleteDeps] = useState<EntityDependencyMap | null>(null);
   const [deleteDepsLoading, setDeleteDepsLoading] = useState(false);

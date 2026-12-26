@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Switch } from '@mantine/core';
 import { apiRequest } from '../../api/client';
 import { usePlatform } from '../../context/PlatformContext';
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext';
 import type {
   IntegrationConfigView,
   IntegrationProviderId,
@@ -180,6 +181,20 @@ export function IntegrationsView() {
   const [testingId, setTestingId] = useState<IntegrationProviderId | null>(null);
   const [testResults, setTestResults] = useState<Partial<Record<IntegrationProviderId, IntegrationTestResult>>>({});
 
+  const isIntegrationsDirty = Boolean(
+    views &&
+      Object.entries(drafts).some(([providerId, d]) => {
+        const v = views[providerId as IntegrationProviderId];
+        if (!v || !d) return false;
+        if (d.enabled !== v.enabled) return true;
+        if (JSON.stringify(d.publicConfig) !== JSON.stringify(v.publicConfig)) return true;
+        if (Object.values(d.secrets || {}).some((s) => typeof s === 'string' && s.trim().length > 0)) return true;
+        if (Object.values(d.clearSecrets || {}).some(Boolean)) return true;
+        return false;
+      }),
+  );
+  useUnsavedChanges('integrations_drafts', isIntegrationsDirty, 'Настройки интеграций и API-ключей');
+
   const syncDraftsFromViews = useCallback((items: IntegrationConfigView[]) => {
     const viewMap = {} as Record<IntegrationProviderId, IntegrationConfigView>;
     const draftMap = {} as Record<IntegrationProviderId, ProviderDraft>;
@@ -302,14 +317,7 @@ export function IntegrationsView() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div
-            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
-            style={{ backgroundColor: 'var(--restavo-accent-soft)', color: 'var(--restavo-accent)' }}
-          >
-            <ShieldKeyholeIcon size={14} />
-            Только Супер-администратор · Шифрование AES-256-GCM
-          </div>
-          <h2 className="mt-1.5 text-xl font-bold tracking-tight" style={{ color: 'var(--restavo-heading)' }}>
+          <h2 className="text-xl font-bold tracking-tight" style={{ color: 'var(--restavo-heading)' }}>
             Интеграции и API-ключи
           </h2>
           <p className="text-sm" style={{ color: 'var(--restavo-muted)' }}>

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Switch } from '@mantine/core';
 import { ApiError, apiV1 } from '../../api/client';
 import { usePlatform } from '../../context/PlatformContext';
+import { usePersistedTab } from '../../hooks/usePersistedTab';
 import type {
   OutgoingWebhookEventType,
   OutgoingWebhookRecord,
@@ -73,7 +74,11 @@ function extractErrorMessage(err: unknown, fallback: string): string {
 export function WebhooksAndPosSection() {
   const { products, orders } = usePlatform();
 
-  const [activeTab, setActiveTab] = useState<HubTab>('webhooks');
+  const [activeTab, setActiveTab] = usePersistedTab<HubTab>({
+    storageKey: 'webhooks_pos_tab',
+    queryParam: 'sub',
+    defaultValue: 'webhooks',
+  });
   const [loading, setLoading] = useState(true);
 
   // Webhooks state

@@ -7,6 +7,7 @@ import {
 } from '../icons/SolarIcons';
 import { apiV1 } from '../../api/client';
 import { usePlatform } from '../../context/PlatformContext';
+import { usePersistedTab } from '../../hooks/usePersistedTab';
 import { autoContrastGuard } from '../../utils/themeEngine';
 import { AuditLogPanel } from '../common/AuditLogPanel';
 import { DatabaseBackupCard } from '../common/DatabaseBackupCard';
@@ -39,25 +40,12 @@ export function SuperAdminView() {
     notifyInfo,
   } = usePlatform();
 
-  const [tab, setTabState] = useState<'updates' | 'database' | 'audit' | 'admin_palette'>(() => {
-    try {
-      const saved = window.sessionStorage.getItem('restavo_sa_tab_v1');
-      if (saved === 'updates' || saved === 'database' || saved === 'audit' || saved === 'admin_palette') {
-        return saved;
-      }
-    } catch {
-      // ignore
-    }
-    return 'updates';
+  const [tab, setTab] = usePersistedTab<'updates' | 'database' | 'audit' | 'admin_palette'>({
+    storageKey: 'sa_tab',
+    queryParam: 'tab',
+    defaultValue: 'updates',
+    allowedValues: ['updates', 'database', 'audit', 'admin_palette'],
   });
-  const setTab = (next: 'updates' | 'database' | 'audit' | 'admin_palette') => {
-    setTabState(next);
-    try {
-      window.sessionStorage.setItem('restavo_sa_tab_v1', next);
-    } catch {
-      // ignore
-    }
-  };
   const [updateAvailableBadge, setUpdateAvailableBadge] = useState(false);
   const [health, setHealth] = useState<HealthReport | null>(null);
   const [slo, setSlo] = useState<{

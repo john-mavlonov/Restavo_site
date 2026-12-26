@@ -3,6 +3,8 @@ import { Drawer, Switch } from '@mantine/core';
 import { AddCircleIcon, CopyIcon, TrashBinTrashIcon } from '../icons/SolarIcons';
 import { AppIcon } from '../icons/AppIcon';
 import { usePlatform } from '../../context/PlatformContext';
+import { usePersistedTab } from '../../hooks/usePersistedTab';
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext';
 import type {
   BulkProductExecuteResult,
   BulkProductOperationInput,
@@ -58,14 +60,25 @@ export function ProductsView() {
     refreshAdminWorkspace,
   } = usePlatform();
 
-  const [activeCatalogTab, setActiveCatalogTab] = useState<
+  const [activeCatalogTab, setActiveCatalogTab] = usePersistedTab<
     'products' | CatalogMerchandisingTab
-  >('products');
+  >({
+    storageKey: 'products_catalog_tab',
+    queryParam: 'tab',
+    defaultValue: 'products',
+  });
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkPricePercent, setBulkPricePercent] = useState(5);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const isProductDirty = useMemo(() => {
+    if (!editingProduct) return false;
+    const orig = products.find((p) => p.id === editingProduct.id);
+    if (!orig) return Boolean(editingProduct.name.trim());
+    return JSON.stringify(editingProduct) !== JSON.stringify(orig);
+  }, [editingProduct, products]);
+  useUnsavedChanges('products_editor', isProductDirty, `Карточка товара «${editingProduct?.name || 'Новый товар'}»`);
   const [drawerTab, setDrawerTab] = useState<'main' | 'price' | 'modifiers' | 'branches'>('main');
   const [previewSelections, setPreviewSelections] = useState<SelectedModifiersMap>({});
   const [simBranchId, setSimBranchId] = useState<string>('all');

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { apiV1 } from '../../api/client';
 import { usePlatform } from '../../context/PlatformContext';
+import { usePersistedTab } from '../../hooks/usePersistedTab';
 import type {
   OnlinePaymentProvider,
   PaymentAccountMode,
@@ -54,7 +55,11 @@ export const PaymentGatewaySection: React.FC<PaymentGatewaySectionProps> = ({
   showAccountsTab = true,
 }) => {
   const { branches } = usePlatform();
-  const [activeTab, setActiveTab] = useState<SectionTab>(showAccountsTab ? defaultTab : 'methods');
+  const [activeTab, setActiveTab] = usePersistedTab<SectionTab>({
+    storageKey: 'payment_gateway_tab',
+    queryParam: 'sub',
+    defaultValue: showAccountsTab ? defaultTab : 'methods',
+  });
   const [loading, setLoading] = useState(false);
 
   const [accounts, setAccounts] = useState<PaymentAccountRecord[]>([]);

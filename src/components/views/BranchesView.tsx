@@ -4,6 +4,8 @@ import { AddCircleIcon, TrashBinTrashIcon } from '../icons/SolarIcons';
 import { AppIcon } from '../icons/AppIcon';
 import { apiV1 } from '../../api/client';
 import { usePlatform } from '../../context/PlatformContext';
+import { usePersistedTab } from '../../hooks/usePersistedTab';
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext';
 import type {
   Branch,
   BranchKitchenLoadSnapshot,
@@ -37,9 +39,15 @@ export function BranchesView() {
     notifyInfo,
     refreshAdminWorkspace,
   } = usePlatform();
-  const [branchTab, setBranchTab] = useState<'branches' | 'tables' | 'quality'>('branches');
+  const [branchTab, setBranchTab] = usePersistedTab<'branches' | 'tables' | 'quality'>({
+    storageKey: 'branches_tab',
+    queryParam: 'tab',
+    defaultValue: 'branches',
+    allowedValues: ['branches', 'tables', 'quality'],
+  });
   const [search, setSearch] = useState('');
   const [editingBranch, setEditingBranch] = useState<Branch | null>(null);
+  useUnsavedChanges('branches_editor', Boolean(editingBranch), `Редактирование филиала «${editingBranch?.name || 'Новый'}»`);
   const [isCreatingNew, setIsCreatingNew] = useState(false);
   const [activeZoneId, setActiveZoneId] = useState<string | null>(null);
   const [savingBranch, setSavingBranch] = useState(false);

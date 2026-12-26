@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MantineProvider } from '@mantine/core';
 import { usePlatform } from '../../context/PlatformContext';
+import { useUnsavedChanges, useUnsavedChangesContext } from '../../context/UnsavedChangesContext';
 import { IconScope } from '../../context/IconContext';
 import { apiRequest, apiV1 } from '../../api/client';
 import type {
@@ -176,20 +177,26 @@ export function PublicStorefrontPage() {
   } = usePlatform();
 
   const { isInstallable, isInstalled, install } = usePWAInstall();
+  const { confirmIfDirty } = useUnsavedChangesContext();
 
   // Client-side storefront router
   const [route, setRoute] = useState<StorefrontViewRoute>(() =>
     parseStorefrontRoute(window.location.pathname, window.location.search),
   );
 
-  const navigateStore = useCallback((next: StorefrontViewRoute) => {
-    setRoute(next);
-    const url = routeToUrl(next);
-    if (window.location.pathname + window.location.search !== url) {
-      window.history.pushState({}, '', url);
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  const navigateStore = useCallback(
+    (next: StorefrontViewRoute) => {
+      confirmIfDirty(() => {
+        setRoute(next);
+        const url = routeToUrl(next);
+        if (window.location.pathname + window.location.search !== url) {
+          window.history.pushState({}, '', url);
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    },
+    [confirmIfDirty],
+  );
 
   useEffect(() => {
     const onPop = () => {
@@ -356,7 +363,31 @@ export function PublicStorefrontPage() {
   const [fulfillment, setFulfillment] = useState<FulfillmentType>('delivery');
   const [pickupBranchId, setPickupBranchId] = useState<string>('');
   const [autoDeliveryBranchId, setAutoDeliveryBranchId] = useState<string>('');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('q') || '';
+    } catch {
+      return '';
+    }
+  });
+  useEffect(() => {
+    if (route.kind !== 'catalog') return;
+    try {
+      const url = new URL(window.location.href);
+      const trimmed = searchQuery.trim();
+      if (trimmed) {
+        if (url.searchParams.get('q') !== trimmed) {
+          url.searchParams.set('q', trimmed);
+          window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+        }
+      } else if (url.searchParams.has('q')) {
+        url.searchParams.delete('q');
+        window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+      }
+    } catch {
+      // ignore
+    }
+  }, [route.kind, searchQuery]);
   const [catalogSort, setCatalogSort] = useState<'popular' | 'price_asc' | 'price_desc'>('popular');
   const [cartOpen, setCartOpen] = useState(false);
   const [addressModalOpen, setAddressModalOpen] = useState(false);
@@ -662,6 +693,11 @@ export function PublicStorefrontPage() {
   const [reviewComment, setReviewComment] = useState('');
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
+  useUnsavedChanges(
+    'storefront_review_form',
+    reviewModalOpen && Boolean(reviewComment.trim() || reviewAuthorName.trim()),
+    'Форма отзыва о заказе',
+  );
 
   // Effective branch: auto-resolved for delivery, user-chosen for pickup
   const defaultBranchId = branches[0]?.id || '';
