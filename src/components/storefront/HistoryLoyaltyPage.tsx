@@ -33,6 +33,7 @@ import {
   HeartIcon,
   HistoryIcon,
   Login2Icon,
+  TrashBinTrashIcon,
   Logout2Icon,
   MapPointWaveIcon,
   MedalRibbonStarIcon,
@@ -804,7 +805,7 @@ export function HistoryLoyaltyPage({
                 return (
                   <div
                     key={addr.id}
-                    className="flex flex-col gap-3 p-4 transition-colors sm:flex-row sm:items-center sm:justify-between"
+                    className="flex items-center gap-2.5 px-3 py-2.5 transition-colors sm:gap-3 sm:px-3.5 sm:py-3"
                     style={{
                       backgroundColor: palette.surface,
                       border: `1px solid ${isSelected ? palette.accent : palette.border}`,
@@ -814,25 +815,28 @@ export function HistoryLoyaltyPage({
                     <button
                       type="button"
                       onClick={() => onSelectSavedAddressRecord?.(addr)}
-                      className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 text-left focus:outline-none"
+                      className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left focus:outline-none sm:gap-3"
                     >
                       <span
-                        className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl sm:h-9 sm:w-9"
                         style={{
                           backgroundColor: isSelected ? palette.accent : palette.accentSoft,
                           color: isSelected ? palette.accentText : palette.accent,
                         }}
                       >
-                        <MapPointWaveIcon size={18} />
+                        <MapPointWaveIcon size={16} />
                       </span>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-[13.5px] font-bold" style={{ color: palette.heading }}>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className="truncate text-[13px] font-semibold leading-snug sm:text-[13.5px]"
+                            style={{ color: palette.heading }}
+                          >
                             {addr.address}
                           </span>
                           {isSelected && (
                             <span
-                              className="rounded-full px-2 py-0.5 text-[10.5px] font-bold"
+                              className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold"
                               style={{ backgroundColor: palette.accentSoft, color: palette.accent }}
                             >
                               Выбран
@@ -840,52 +844,38 @@ export function HistoryLoyaltyPage({
                           )}
                         </div>
                         {details && (
-                          <div className="mt-0.5 text-xs" style={{ color: palette.muted }}>
+                          <div className="mt-0.5 truncate text-[11.5px]" style={{ color: palette.muted }}>
                             {details}
                           </div>
                         )}
                         {addr.comment && (
-                          <div className="mt-0.5 text-[11.5px] italic" style={{ color: palette.muted }}>
+                          <div className="mt-0.5 truncate text-[11px] italic" style={{ color: palette.muted }}>
                             {addr.comment}
                           </div>
                         )}
                       </div>
                     </button>
 
-                    <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
-                      {!isSelected && onSelectSavedAddressRecord && (
-                        <button
-                          type="button"
-                          onClick={() => onSelectSavedAddressRecord(addr)}
-                          className="h-8 cursor-pointer rounded-full px-3 text-xs font-semibold"
-                          style={{
-                            backgroundColor: palette.surfaceMuted,
-                            border: `1px solid ${palette.border}`,
-                            color: palette.heading,
-                          }}
-                        >
-                          Выбрать
-                        </button>
-                      )}
+                    <div className="flex shrink-0 items-center gap-1.5">
                       {onEditSavedAddress && !confirming && (
                         <button
                           type="button"
                           onClick={() => onEditSavedAddress(addr)}
                           aria-label="Изменить адрес"
                           title="Изменить адрес"
-                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-colors hover:opacity-85"
+                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-opacity hover:opacity-80"
                           style={{
                             backgroundColor: palette.surfaceMuted,
                             border: `1px solid ${palette.border}`,
                             color: palette.heading,
                           }}
                         >
-                          <Tuning2Icon size={15} />
+                          <Tuning2Icon size={14} />
                         </button>
                       )}
                       {onDeleteSavedAddress && (
                         confirming ? (
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-1">
                             <button
                               type="button"
                               disabled={deleting}
@@ -898,31 +888,35 @@ export function HistoryLoyaltyPage({
                                   setConfirmDeleteAddrId(null);
                                 }
                               }}
-                              className="h-8 cursor-pointer rounded-full px-3 text-xs font-bold disabled:opacity-50"
+                              className="h-7 cursor-pointer rounded-full px-2.5 text-[11px] font-bold disabled:opacity-50"
                               style={{ backgroundColor: palette.danger, color: '#FFFFFF' }}
                             >
-                              {deleting ? 'Удаление…' : 'Удалить'}
+                              {deleting ? '…' : 'Да'}
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteAddrId(null)}
-                              className="h-8 cursor-pointer rounded-full px-2.5 text-xs font-medium"
+                              aria-label="Отмена"
+                              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-xs font-semibold"
                               style={{ backgroundColor: palette.surfaceMuted, color: palette.muted }}
                             >
-                              Отмена
+                              ✕
                             </button>
                           </div>
                         ) : (
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteAddrId(addr.id)}
-                            className="h-8 cursor-pointer rounded-full px-3 text-xs font-semibold"
+                            aria-label="Удалить адрес"
+                            title="Удалить адрес"
+                            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-opacity hover:opacity-80"
                             style={{
-                              backgroundColor: 'rgba(220,38,38,0.08)',
-                              color: palette.danger,
+                              backgroundColor: palette.surfaceMuted,
+                              border: `1px solid ${palette.border}`,
+                              color: palette.muted,
                             }}
                           >
-                            Удалить
+                            <TrashBinTrashIcon size={14} />
                           </button>
                         )
                       )}

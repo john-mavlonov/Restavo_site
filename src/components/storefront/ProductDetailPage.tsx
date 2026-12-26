@@ -468,14 +468,10 @@ export function ProductDetailPage({
               aria-pressed={isFavorite}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-all active:scale-90"
               style={{
-                backgroundColor: isFavorite
-                  ? palette.isDark
-                    ? 'rgba(225, 29, 72, 0.22)'
-                    : 'rgba(255, 241, 242, 0.96)'
-                  : palette.surface,
-                border: `1px solid ${isFavorite ? 'rgba(225, 29, 72, 0.45)' : palette.border}`,
-                color: isFavorite ? '#E11D48' : palette.heading,
-                boxShadow: isFavorite ? '0 4px 12px rgba(225, 29, 72, 0.18)' : undefined,
+                backgroundColor: isFavorite ? palette.accent : palette.surface,
+                border: `1px solid ${isFavorite ? palette.accent : palette.border}`,
+                color: isFavorite ? palette.accentText : palette.heading,
+                boxShadow: isFavorite ? '0 4px 12px rgba(0, 0, 0, 0.16)' : undefined,
               }}
             >
               {isFavorite ? (

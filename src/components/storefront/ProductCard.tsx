@@ -107,15 +107,13 @@ export function ProductCard({
       className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-md transition-all active:scale-90 sm:right-2.5 sm:top-2.5 sm:h-9 sm:w-9"
       style={{
         backgroundColor: isFavorite
-          ? palette.isDark
-            ? 'rgba(225, 29, 72, 0.22)'
-            : 'rgba(255, 241, 242, 0.96)'
+          ? palette.accent
           : palette.isDark
             ? 'rgba(15, 22, 20, 0.72)'
             : 'rgba(255, 255, 255, 0.88)',
-        border: `1px solid ${isFavorite ? 'rgba(225, 29, 72, 0.45)' : palette.border}`,
-        color: isFavorite ? '#E11D48' : palette.muted,
-        boxShadow: isFavorite ? '0 4px 12px rgba(225, 29, 72, 0.2)' : undefined,
+        border: `1px solid ${isFavorite ? palette.accent : palette.border}`,
+        color: isFavorite ? palette.accentText : palette.muted,
+        boxShadow: isFavorite ? '0 4px 12px rgba(0, 0, 0, 0.16)' : undefined,
       }}
     >
       {renderFavoriteHeart(16)}
@@ -526,7 +524,7 @@ export function ProductCard({
                 type="button"
                 onClick={() => onToggleFavorite(product.id)}
                 className="shrink-0 rounded-full p-1 transition-transform active:scale-90"
-                style={{ color: isFavorite ? '#E11D48' : palette.muted }}
+                style={{ color: isFavorite ? palette.accent : palette.muted }}
                 aria-label={isFavorite ? 'Убрать из избранного' : 'Добавить в избранное'}
                 aria-pressed={isFavorite}
               >

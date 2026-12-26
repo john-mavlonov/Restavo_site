@@ -2342,6 +2342,13 @@ export function PublicStorefrontPage() {
         className="flex min-h-screen flex-col pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0"
         style={{
           ...cssVars,
+          ['--restavo-border' as string]: palette.border,
+          ['--sf-border' as string]: palette.border,
+          ['--sf-surface' as string]: palette.surface,
+          ['--sf-surface-2' as string]: palette.surfaceMuted,
+          ['--sf-text' as string]: palette.text,
+          ['--sf-heading' as string]: palette.heading,
+          ['--sf-muted' as string]: palette.muted,
           backgroundColor: palette.bg,
           color: palette.text,
           fontFamily: palette.bodyFont,
