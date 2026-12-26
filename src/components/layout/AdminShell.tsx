@@ -54,9 +54,8 @@ const SECTION_META: Record<NavSectionId, { group: string; title: string }> = {
   pages: { group: 'Филиалы и контент', title: 'Страницы сайта' },
   team: { group: 'Управление', title: 'Команда и журнал действий' },
   settings: { group: 'Управление', title: 'Настройки и бэкапы' },
-  integrations: { group: 'Платформа SA', title: 'Интеграции и API-ключи' },
-  superadmin: { group: 'Платформа SA', title: 'Контур Супер-админа' },
-  journal: { group: 'Платформа SA', title: 'Журнал сайта и SLO' },
+  integrations: { group: 'Система', title: 'Интеграции и API-ключи' },
+  superadmin: { group: 'Система', title: 'Системное управление' },
 };
 
 const ROLE_LABELS: Record<UserRole, string> = {
@@ -199,12 +198,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       },
       {
         key: 'superadmin',
-        label: 'Платформа SA',
+        label: 'Система',
         defaultSection: 'superadmin',
-        sections: [
-          { id: 'superadmin', label: 'Система SA', roles: ['SUPER_ADMIN'] },
-          { id: 'journal', label: 'Журнал и SLO', roles: ['SUPER_ADMIN'] },
-        ],
+        sections: [{ id: 'superadmin', label: 'Системное управление', roles: ['SUPER_ADMIN'] }],
         icon: Server2Icon,
         roles: ['SUPER_ADMIN'],
       },
@@ -239,7 +235,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     <div className="flex h-full flex-col">
       {/* Brand Lockup */}
       <div
-        className="flex h-[60px] items-center justify-between px-4"
+        className={
+          compact
+            ? 'flex flex-col items-center gap-2 px-2 py-3'
+            : 'flex h-[60px] items-center justify-between px-4'
+        }
         style={{ borderBottom: '1px solid var(--restavo-border)' }}
       >
         <button
@@ -275,8 +275,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           type="button"
           onClick={() => setSidebarCollapsed((c) => !c)}
           aria-label={compact ? 'Развернуть панель' : 'Свернуть панель'}
-          className="hidden h-7 w-7 items-center justify-center rounded-lg transition-colors hover:opacity-75 lg:flex"
-          style={{ color: 'var(--restavo-muted)' }}
+          title={compact ? 'Развернуть панель' : 'Свернуть панель'}
+          className="hidden h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors hover:opacity-80 lg:flex"
+          style={{
+            color: 'var(--restavo-heading)',
+            backgroundColor: compact ? 'var(--restavo-section)' : 'transparent',
+            border: compact ? '1px solid var(--restavo-border)' : '1px solid transparent',
+          }}
         >
           {compact ? <AppIcon name="chevronRight" size={16} /> : <AppIcon name="chevronLeft" size={16} />}
         </button>
@@ -452,7 +457,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             borderRight: '1px solid var(--restavo-border)',
           }}
         >
-          <div className={`sticky top-0 ${role === 'SUPER_ADMIN' ? 'h-[calc(100vh-36px)]' : 'h-screen'}`}>
+          <div className="sticky top-0 h-screen">
             {renderSidebarBody(sidebarCollapsed)}
           </div>
         </aside>

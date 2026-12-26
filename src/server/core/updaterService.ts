@@ -208,8 +208,8 @@ export function parseTagsAtomXml(xml: string, repoUrl: string): ReleaseInfo[] {
 }
 
 /**
- * Fetches https://github.com/<owner>/<repo>/tags.atom in a single request
- * with ZERO GitHub REST API rate limit (avoids HTTP 403 rate limit exceeded).
+ * Fetches GitHub Atom feed (releases.atom first for full release notes without truncation,
+ * falling back to tags.atom) in a single request with ZERO GitHub REST API rate limit.
  */
 export async function fetchGitHubTagsAtom(
   repoUrl: string,
@@ -221,20 +221,23 @@ export async function fetchGitHubTagsAtom(
   if (!/^https?:\/\/github\.com\//i.test(u)) {
     throw new Error('Not a github.com URL');
   }
-  const atomUrl = `${u}/tags.atom`;
-  const resp = await fetch(atomUrl, {
-    method: 'GET',
-    headers: {
-      'User-Agent': `RESTAVO-Updater/${APP_VERSION}`,
-      Accept: 'application/atom+xml, application/xml, text/xml',
-    },
-    signal,
-  });
-  if (!resp.ok) {
-    throw new Error(`atom HTTP ${resp.status}`);
+  const headers = {
+    'User-Agent': `RESTAVO-Updater/${APP_VERSION}`,
+    Accept: 'application/atom+xml, application/xml, text/xml',
+  };
+
+  for (const feedPath of ['/releases.atom', '/tags.atom']) {
+    try {
+      const resp = await fetch(`${u}${feedPath}`, { method: 'GET', headers, signal });
+      if (!resp.ok) continue;
+      const xml = await resp.text();
+      const parsed = parseTagsAtomXml(xml, u);
+      if (parsed.length > 0) return parsed;
+    } catch {
+      // Try next feed
+    }
   }
-  const xml = await resp.text();
-  return parseTagsAtomXml(xml, u);
+  throw new Error('atom feed unavailable');
 }
 
 async function fetchGitHubTagDetails(

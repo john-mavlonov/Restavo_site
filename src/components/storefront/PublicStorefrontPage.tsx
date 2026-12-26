@@ -360,6 +360,7 @@ export function PublicStorefrontPage() {
   const [catalogSort, setCatalogSort] = useState<'popular' | 'price_asc' | 'price_desc'>('popular');
   const [cartOpen, setCartOpen] = useState(false);
   const [addressModalOpen, setAddressModalOpen] = useState(false);
+  const [editingAddressRecord, setEditingAddressRecord] = useState<CustomerAddressRecord | null>(null);
 
   const [capturedRefCode] = useState(() => {
     if (typeof window === 'undefined') return '';
@@ -822,6 +823,63 @@ export function PublicStorefrontPage() {
         values.floor ? `эт. ${values.floor}` : '',
         values.comment ? values.comment : '',
       ].filter(Boolean);
+
+      if (editingAddressRecord) {
+        if (guestToken && guestProfile) {
+          const res = await apiV1.updateGuestAddress(
+            editingAddressRecord.id,
+            {
+              address: values.address,
+              apartment: values.apartment,
+              entrance: values.entrance,
+              floor: values.floor,
+              intercom: values.intercom,
+              comment: values.comment,
+            },
+            guestToken,
+          );
+          await refreshGuestProfile();
+          if (selectedAddressId === editingAddressRecord.id || res.address.isDefault) {
+            setSelectedAddressId(res.address.id);
+            setGuestAddress(values.address);
+            setGuestCoords({ lat: values.lat ?? null, lon: values.lon ?? null });
+            if (extraParts.length > 0) setGuestComment(extraParts.join(', '));
+          }
+        } else {
+          setGuestLocalAddresses((prev) => {
+            const next = prev.map((a) =>
+              a.id === editingAddressRecord.id
+                ? {
+                    ...a,
+                    address: values.address,
+                    apartment: values.apartment,
+                    entrance: values.entrance,
+                    floor: values.floor,
+                    intercom: values.intercom,
+                    comment: values.comment,
+                    lat: values.lat ?? a.lat ?? null,
+                    lon: values.lon ?? a.lon ?? null,
+                    updatedAt: new Date().toISOString(),
+                  }
+                : a,
+            );
+            try {
+              localStorage.setItem('restavo_guest_local_addresses_v1', JSON.stringify(next));
+            } catch {
+              // ignore
+            }
+            return next;
+          });
+          if (selectedAddressId === editingAddressRecord.id || editingAddressRecord.isDefault) {
+            setGuestAddress(values.address);
+            setGuestCoords({ lat: values.lat ?? null, lon: values.lon ?? null });
+            if (extraParts.length > 0) setGuestComment(extraParts.join(', '));
+          }
+        }
+        setEditingAddressRecord(null);
+        setAddressModalOpen(false);
+        return;
+      }
 
       if (guestToken && guestProfile) {
         const res = await apiV1.createGuestAddress(
@@ -3005,7 +3063,14 @@ export function PublicStorefrontPage() {
               savedAddresses={savedAddresses}
               selectedAddressId={selectedAddressId || undefined}
               onSelectSavedAddressRecord={handleSelectSavedAddressRecord}
-              onOpenAddAddressModal={() => setAddressModalOpen(true)}
+              onOpenAddAddressModal={() => {
+                setEditingAddressRecord(null);
+                setAddressModalOpen(true);
+              }}
+              onEditSavedAddress={(addr) => {
+                setEditingAddressRecord(addr);
+                setAddressModalOpen(true);
+              }}
               onDeleteSavedAddress={handleDeleteSavedAddressRecord}
               onOpenCart={openCartAdaptive}
               onApplyPromoCode={(code) => {
@@ -3873,9 +3938,26 @@ export function PublicStorefrontPage() {
           opened={addressModalOpen}
           onClose={() => {
             setAddressModalOpen(false);
+            setEditingAddressRecord(null);
             setAddressModalError(null);
           }}
           palette={palette}
+          title={editingAddressRecord ? 'Редактировать адрес' : 'Добавить адрес доставки'}
+          submitLabel={editingAddressRecord ? 'Сохранить изменения' : 'Сохранить адрес'}
+          initialValues={
+            editingAddressRecord
+              ? {
+                  address: editingAddressRecord.address,
+                  entrance: editingAddressRecord.entrance,
+                  apartment: editingAddressRecord.apartment,
+                  intercom: editingAddressRecord.intercom,
+                  floor: editingAddressRecord.floor,
+                  comment: editingAddressRecord.comment,
+                  lat: editingAddressRecord.lat ?? null,
+                  lon: editingAddressRecord.lon ?? null,
+                }
+              : undefined
+          }
           saving={addressModalSaving}
           error={addressModalError}
           deliveryCheck={deliveryCheck}

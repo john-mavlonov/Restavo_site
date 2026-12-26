@@ -43,6 +43,7 @@ import {
   StarShineIcon,
   Sun2Icon,
   TicketSaleIcon,
+  Tuning2Icon,
   UserCircleIcon,
   UsersGroupRoundedIcon,
 } from '../icons/SolarIcons';
@@ -81,6 +82,7 @@ interface HistoryLoyaltyPageProps {
   selectedAddressId?: string;
   onSelectSavedAddressRecord?: (addr: CustomerAddressRecord) => void;
   onOpenAddAddressModal?: () => void;
+  onEditSavedAddress?: (addr: CustomerAddressRecord) => void;
   onDeleteSavedAddress?: (addressId: string) => Promise<void> | void;
   onOpenCart: () => void;
   onApplyPromoCode?: (code: string) => void;
@@ -137,6 +139,7 @@ export function HistoryLoyaltyPage({
   selectedAddressId = '',
   onSelectSavedAddressRecord,
   onOpenAddAddressModal,
+  onEditSavedAddress,
   onDeleteSavedAddress,
   onOpenCart,
   onApplyPromoCode,
@@ -854,6 +857,22 @@ export function HistoryLoyaltyPage({
                           }}
                         >
                           Выбрать
+                        </button>
+                      )}
+                      {onEditSavedAddress && !confirming && (
+                        <button
+                          type="button"
+                          onClick={() => onEditSavedAddress(addr)}
+                          aria-label="Изменить адрес"
+                          title="Изменить адрес"
+                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-colors hover:opacity-85"
+                          style={{
+                            backgroundColor: palette.surfaceMuted,
+                            border: `1px solid ${palette.border}`,
+                            color: palette.heading,
+                          }}
+                        >
+                          <Tuning2Icon size={15} />
                         </button>
                       )}
                       {onDeleteSavedAddress && (

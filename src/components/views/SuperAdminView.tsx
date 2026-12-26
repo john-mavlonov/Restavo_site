@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Palette2Icon,
   RefreshCircleIcon,
   Server2Icon,
   ShieldCheckIcon,
 } from '../icons/SolarIcons';
+import { apiV1 } from '../../api/client';
 import { usePlatform } from '../../context/PlatformContext';
 import { autoContrastGuard } from '../../utils/themeEngine';
 import { AuditLogPanel } from '../common/AuditLogPanel';
@@ -38,18 +39,52 @@ export function SuperAdminView() {
     notifyInfo,
   } = usePlatform();
 
-  const [tab, setTab] = useState<'updates' | 'database' | 'audit' | 'admin_palette'>('updates');
+  const [tab, setTabState] = useState<'updates' | 'database' | 'audit' | 'admin_palette'>(() => {
+    try {
+      const saved = window.sessionStorage.getItem('restavo_sa_tab_v1');
+      if (saved === 'updates' || saved === 'database' || saved === 'audit' || saved === 'admin_palette') {
+        return saved;
+      }
+    } catch {
+      // ignore
+    }
+    return 'updates';
+  });
+  const setTab = (next: 'updates' | 'database' | 'audit' | 'admin_palette') => {
+    setTabState(next);
+    try {
+      window.sessionStorage.setItem('restavo_sa_tab_v1', next);
+    } catch {
+      // ignore
+    }
+  };
   const [updateAvailableBadge, setUpdateAvailableBadge] = useState(false);
   const [health, setHealth] = useState<HealthReport | null>(null);
+  const [slo, setSlo] = useState<{
+    status: 'healthy' | 'degraded';
+    uptimeSeconds: number;
+    nodeVersion: string;
+    memoryMb: { rss: number; heapUsed: number; heapTotal: number };
+    queues: { pendingJobs: number; failedJobs: number; pendingOutbox: number };
+  } | null>(null);
   const [healthLoading, setHealthLoading] = useState(false);
   const [paletteEditMode, setPaletteEditMode] = useState<'light' | 'dark'>('light');
+
+  useEffect(() => {
+    if (tab !== 'database') return;
+    apiV1.getOpsSloSnapshot().then(setSlo).catch(() => null);
+  }, [tab]);
 
   const checkHealth = async () => {
     setHealthLoading(true);
     try {
-      const res = await fetch('/api/health');
+      const [res, sloData] = await Promise.all([
+        fetch('/api/health'),
+        apiV1.getOpsSloSnapshot().catch(() => null),
+      ]);
       const data = (await res.json()) as HealthReport;
       setHealth(data);
+      if (sloData) setSlo(sloData);
       appendLog('INFO', 'HealthCheck', `Проверка /api/health: ${data.database.engine}, RAM ${data.memoryMb} MB`);
     } catch {
       notifyInfo('Ошибка /api/health', 'Не удалось получить ответ от сервера');
@@ -138,6 +173,50 @@ export function SuperAdminView() {
                 <span>{healthLoading ? 'Проверка…' : 'Проверить /api/health'}</span>
               </button>
             </div>
+
+            {slo && (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="restavo-section-bg p-3 text-xs">
+                  <div style={{ color: 'var(--restavo-muted)' }}>Состояние узла</div>
+                  <div
+                    className="mt-1 text-sm font-bold"
+                    style={{ color: slo.status === 'degraded' ? '#DC2626' : '#059669' }}
+                  >
+                    {slo.status === 'healthy' ? 'Healthy' : 'Degraded'}
+                  </div>
+                  <div className="font-mono-tabular text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
+                    {slo.nodeVersion} · {Math.floor(slo.uptimeSeconds / 60)} мин
+                  </div>
+                </div>
+                <div className="restavo-section-bg p-3 text-xs">
+                  <div style={{ color: 'var(--restavo-muted)' }}>Память Node.js</div>
+                  <div className="font-mono-tabular mt-1 text-sm font-bold" style={{ color: 'var(--restavo-heading)' }}>
+                    {slo.memoryMb.rss} MB
+                  </div>
+                  <div className="font-mono-tabular text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
+                    Heap: {slo.memoryMb.heapUsed}/{slo.memoryMb.heapTotal} MB
+                  </div>
+                </div>
+                <div className="restavo-section-bg p-3 text-xs">
+                  <div style={{ color: 'var(--restavo-muted)' }}>Очередь воркера</div>
+                  <div className="font-mono-tabular mt-1 text-sm font-bold" style={{ color: 'var(--restavo-heading)' }}>
+                    {slo.queues.pendingJobs} в работе
+                  </div>
+                  <div
+                    className="font-mono-tabular text-[11px]"
+                    style={{ color: slo.queues.failedJobs > 0 ? '#DC2626' : 'var(--restavo-muted)' }}
+                  >
+                    Ошибок: {slo.queues.failedJobs}
+                  </div>
+                </div>
+                <div className="restavo-section-bg p-3 text-xs">
+                  <div style={{ color: 'var(--restavo-muted)' }}>События Outbox</div>
+                  <div className="font-mono-tabular mt-1 text-sm font-bold" style={{ color: 'var(--restavo-heading)' }}>
+                    {slo.queues.pendingOutbox} ожидают
+                  </div>
+                </div>
+              </div>
+            )}
 
             {health ? (
               <div className="restavo-section-bg grid grid-cols-1 gap-3 p-4 text-xs sm:grid-cols-3">

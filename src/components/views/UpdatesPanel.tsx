@@ -141,10 +141,14 @@ export function UpdatesPanel({
           apiV1
             .getUpdateProgress()
             .then((prog) => {
-              setProgress(prog);
               if (prog.status === 'running') {
+                setProgress(prog);
                 setApplyingTag(prog.targetTag || 'update');
                 setPolling(true);
+              } else if (prog.status === 'failed') {
+                setProgress(prog);
+              } else if (prog.status === 'success' && prog.targetTag && prog.targetTag !== res.currentVersion) {
+                setProgress(prog);
               }
             })
             .catch(() => null);
@@ -175,7 +179,7 @@ export function UpdatesPanel({
         if (prog.status === 'success') {
           setPolling(false);
           setApplyingTag(null);
-          setReloadCountdown(3);
+          setReloadCountdown(2);
           apiV1.getUpdateStatus().then(syncFromResponse).catch(() => null);
           onNotify?.(
             `Обновление ${prog.targetTag} завершено`,
@@ -616,37 +620,46 @@ export function UpdatesPanel({
           )}
         </div>
 
-        {/* Live Real-Time Terminal Console & Step Progress */}
+        {/* Live Real-Time Terminal Console & Step Progress (themed for Light & Dark admin) */}
         {progress && progress.status !== 'idle' && (
           <div
             className="space-y-3 rounded-2xl p-4"
             style={{
-              backgroundColor: '#0B101B',
+              backgroundColor: 'var(--restavo-section)',
               border: `1px solid ${
                 progress.status === 'success'
-                  ? 'rgba(16, 185, 129, 0.55)'
+                  ? 'rgba(16, 185, 129, 0.45)'
                   : progress.status === 'failed'
-                    ? 'rgba(239, 68, 68, 0.55)'
-                    : 'rgba(99, 102, 241, 0.55)'
+                    ? 'rgba(220, 38, 38, 0.45)'
+                    : 'var(--restavo-accent)'
               }`,
-              color: '#E2E8F0',
+              color: 'var(--restavo-text)',
             }}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 text-[13px] font-bold">
                 {progress.status === 'running' && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/20 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">
-                    <span className="h-2 w-2 animate-pulse rounded-full bg-indigo-400" />
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                    style={{
+                      backgroundColor: 'var(--restavo-accent-soft)',
+                      color: 'var(--restavo-accent)',
+                    }}
+                  >
+                    <span
+                      className="h-2 w-2 animate-pulse rounded-full"
+                      style={{ backgroundColor: 'var(--restavo-accent)' }}
+                    />
                     {reconnecting ? 'ПЕРЕЗАПУСК…' : 'LIVE'}
                   </span>
                 )}
                 {progress.status === 'success' && (
-                  <CheckCircleIcon size={17} style={{ color: '#34D399' }} />
+                  <CheckCircleIcon size={17} style={{ color: '#059669' }} />
                 )}
                 {progress.status === 'failed' && (
-                  <DangerTriangleIcon size={17} style={{ color: '#F87171' }} />
+                  <DangerTriangleIcon size={17} style={{ color: '#DC2626' }} />
                 )}
-                <span className="text-white">
+                <span style={{ color: 'var(--restavo-heading)' }}>
                   {progress.status === 'running'
                     ? `${progress.action === 'rollback' ? 'Откат' : 'Обновление'} → ${progress.targetTag} · ${stepMeta.label}`
                     : progress.status === 'success'
@@ -658,14 +671,15 @@ export function UpdatesPanel({
               {progress.status === 'success' && (
                 <div className="flex items-center gap-2">
                   {reloadCountdown !== null && (
-                    <span className="font-mono-tabular text-[11.5px] text-emerald-300">
+                    <span className="font-mono-tabular text-[11.5px] font-semibold" style={{ color: '#059669' }}>
                       Автообновление через {reloadCountdown} сек…
                     </span>
                   )}
                   <button
                     type="button"
                     onClick={() => window.location.reload()}
-                    className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg bg-emerald-600 px-2.5 text-[11.5px] font-semibold text-white hover:bg-emerald-500"
+                    className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-[11.5px] font-semibold text-white transition-opacity hover:opacity-90"
+                    style={{ backgroundColor: '#059669' }}
                   >
                     <RefreshCircleIcon size={13} />
                     <span>Обновить сейчас</span>
@@ -674,7 +688,12 @@ export function UpdatesPanel({
                     <button
                       type="button"
                       onClick={() => setReloadCountdown(null)}
-                      className="h-7 cursor-pointer rounded-lg border border-slate-700 px-2 text-[11px] text-slate-300 hover:text-white"
+                      className="h-7 cursor-pointer rounded-lg px-2 text-[11px] font-medium"
+                      style={{
+                        backgroundColor: 'var(--restavo-surface)',
+                        border: '1px solid var(--restavo-border)',
+                        color: 'var(--restavo-muted)',
+                      }}
                     >
                       Отмена
                     </button>
@@ -684,17 +703,20 @@ export function UpdatesPanel({
             </div>
 
             {/* Step Progress Bar */}
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+            <div
+              className="h-1.5 w-full overflow-hidden rounded-full"
+              style={{ backgroundColor: 'var(--restavo-border)' }}
+            >
               <div
                 className="h-full rounded-full transition-all duration-500"
                 style={{
                   width: `${stepMeta.pct}%`,
                   backgroundColor:
                     progress.status === 'failed'
-                      ? '#EF4444'
+                      ? '#DC2626'
                       : progress.status === 'success'
-                        ? '#10B981'
-                        : '#6366F1',
+                        ? '#059669'
+                        : 'var(--restavo-accent)',
                 }}
               />
             </div>
@@ -702,7 +724,12 @@ export function UpdatesPanel({
             {/* Live scrolling terminal log */}
             <pre
               ref={consoleRef}
-              className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded-xl bg-black/50 p-3 font-mono text-[11.5px] leading-relaxed text-slate-200"
+              className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded-xl p-3 font-mono text-[11.5px] leading-relaxed"
+              style={{
+                backgroundColor: 'var(--restavo-surface)',
+                border: '1px solid var(--restavo-border)',
+                color: 'var(--restavo-text)',
+              }}
             >
               {progress.logLines.length > 0
                 ? progress.logLines.slice(-60).join('\n')

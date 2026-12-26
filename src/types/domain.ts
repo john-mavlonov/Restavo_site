@@ -19,8 +19,7 @@ export type NavSectionId =
   | 'team'
   | 'settings'
   | 'integrations'
-  | 'superadmin'
-  | 'journal';
+  | 'superadmin';
 
 export interface AdminThemeTokens {
   bg: string;

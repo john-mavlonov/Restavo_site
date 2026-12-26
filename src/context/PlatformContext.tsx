@@ -281,7 +281,23 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
   const [sseConnected, setSseConnected] = useState(false);
   const [lastRemoteOrderTimestamp, setLastRemoteOrderTimestamp] = useState(0);
 
-  const [activeSection, setActiveSection] = useState<NavSectionId>('dashboard');
+  const [activeSection, setActiveSectionState] = useState<NavSectionId>(() => {
+    try {
+      const saved = window.sessionStorage.getItem('restavo_admin_section_v1') as NavSectionId | null;
+      if (saved && saved !== ('journal' as string)) return saved;
+    } catch {
+      // ignore storage failure
+    }
+    return 'dashboard';
+  });
+  const setActiveSection = useCallback((next: NavSectionId) => {
+    setActiveSectionState(next);
+    try {
+      window.sessionStorage.setItem('restavo_admin_section_v1', next);
+    } catch {
+      // ignore storage failure
+    }
+  }, []);
   const [previewRoleOverride, setPreviewRoleOverride] = useState<UserRole | null>(null);
   const [viewAsOwner, setViewAsOwner] = useState(false);
   const [selectedBranchId, setSelectedBranchId] = useState<string | 'all'>('all');

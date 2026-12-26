@@ -25,7 +25,6 @@ import { TeamView } from './components/views/TeamView';
 import { SettingsView } from './components/views/SettingsView';
 import { IntegrationsView } from './components/views/IntegrationsView';
 import { SuperAdminView } from './components/views/SuperAdminView';
-import { SiteJournalView } from './components/views/SiteJournalView';
 
 const mantineTheme = createTheme({
   fontFamily: '"Onest", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
@@ -95,7 +94,6 @@ function AdminWorkspaceRouter() {
                 {activeSection === 'settings' && <SettingsView />}
                 {activeSection === 'integrations' && effectiveRole === 'SUPER_ADMIN' && <IntegrationsView />}
                 {activeSection === 'superadmin' && effectiveRole === 'SUPER_ADMIN' && <SuperAdminView />}
-                {activeSection === 'journal' && effectiveRole === 'SUPER_ADMIN' && <SiteJournalView />}
               </>
             )}
           </AdminShell>
