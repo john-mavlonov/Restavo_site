@@ -204,8 +204,16 @@ function resolveRouteFromPath(pathname: string): AppRoute {
 
 const STOREFRONT_CACHE_KEY = 'restavo_cached_storefront_config_v1';
 
+const BRAND_CACHE_KEY = 'restavo_brand_settings_cache_v1';
+
 function readCachedStorefrontConfig(): StorefrontConfig {
   if (typeof window === 'undefined') return INITIAL_STOREFRONT_CONFIG;
+  const ssrCfg = (
+    window as unknown as { __RESTAVO_BOOTSTRAP__?: { storefrontConfig?: Partial<StorefrontConfig> } }
+  ).__RESTAVO_BOOTSTRAP__?.storefrontConfig;
+  if (ssrCfg && typeof ssrCfg === 'object') {
+    return { ...INITIAL_STOREFRONT_CONFIG, ...ssrCfg };
+  }
   try {
     const raw = window.localStorage.getItem(STOREFRONT_CACHE_KEY);
     if (!raw) return INITIAL_STOREFRONT_CONFIG;
@@ -217,6 +225,36 @@ function readCachedStorefrontConfig(): StorefrontConfig {
     // ignore storage errors
   }
   return INITIAL_STOREFRONT_CONFIG;
+}
+
+function readCachedBrandSettings(): BrandSettings {
+  if (typeof window === 'undefined') return INITIAL_BRAND_SETTINGS;
+  const ssrBrand = (
+    window as unknown as { __RESTAVO_BOOTSTRAP__?: { brandSettings?: Partial<BrandSettings> } }
+  ).__RESTAVO_BOOTSTRAP__?.brandSettings;
+  if (ssrBrand && typeof ssrBrand === 'object') {
+    return { ...INITIAL_BRAND_SETTINGS, ...ssrBrand };
+  }
+  try {
+    const raw = window.localStorage.getItem(BRAND_CACHE_KEY);
+    if (!raw) return INITIAL_BRAND_SETTINGS;
+    const parsed = JSON.parse(raw) as Partial<BrandSettings>;
+    if (parsed && typeof parsed === 'object') {
+      return { ...INITIAL_BRAND_SETTINGS, ...parsed };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return INITIAL_BRAND_SETTINGS;
+}
+
+function writeCachedBrandSettings(b: Partial<BrandSettings>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(BRAND_CACHE_KEY, JSON.stringify(b));
+  } catch {
+    // ignore quota errors
+  }
 }
 
 function writeCachedStorefrontConfig(cfg: StorefrontConfig): void {
@@ -239,7 +277,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     hasEnvPasscode: false,
   });
   const [isHydratingPublic, setIsHydratingPublic] = useState(true);
-  const [isHydratingAdmin, setIsHydratingAdmin] = useState(false);
+  const [isHydratingAdmin, setIsHydratingAdmin] = useState<boolean>(() => Boolean(getAuthToken()));
   const [sseConnected, setSseConnected] = useState(false);
   const [lastRemoteOrderTimestamp, setLastRemoteOrderTimestamp] = useState(0);
 
@@ -268,8 +306,8 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     return INITIAL_ADMIN_THEME;
   });
 
-  // Domain State hydrated from SQLite server
-  const [brandSettings, setBrandSettingsState] = useState<BrandSettings>(INITIAL_BRAND_SETTINGS);
+  // Domain State hydrated from PostgreSQL server (seeded synchronously from SSR/localStorage for 0-flash paint)
+  const [brandSettings, setBrandSettingsState] = useState<BrandSettings>(readCachedBrandSettings);
   const [branches, setBranchesState] = useState<Branch[]>([]);
   const [categories, setCategoriesState] = useState<Category[]>([]);
   const [products, setProductsState] = useState<Product[]>([]);
@@ -470,6 +508,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       setStorefrontConfigState(res.data.storefrontConfig);
       writeCachedStorefrontConfig(res.data.storefrontConfig);
       setBrandSettingsState(res.data.brandSettings);
+      writeCachedBrandSettings(res.data.brandSettings);
       setTeam(res.data.team);
       setLicenseState(res.data.license);
       if (res.data.saSecrets) setSaSecretsState(res.data.saSecrets);

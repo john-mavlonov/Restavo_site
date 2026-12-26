@@ -38,11 +38,6 @@ import {
   saveSecurityDefenseConfig,
 } from '../../core/defenseInDepth.ts';
 import {
-  assertEntitlementLimit,
-  getLicenseUsageMetrics,
-  verifyCentralEd25519SsoToken,
-} from '../../core/licensing.ts';
-import {
   addUserPermissionOverride,
   createRbacRole,
   deleteRbacRole,
@@ -786,80 +781,6 @@ export function registerAuthRoutes(app: Express): void {
     res.json({ user: req.principal });
   });
 
-  // ARC-162: Central Ed25519 SSO verifier (no local private key or self-issuer on instance)
-  app.post('/api/restavo/sso/verify', async (req, res) => {
-    try {
-      const parsed = parseZodOrRespond(CentralSsoVerifySchema, req.body ?? {}, req, res);
-      if (!parsed.ok) return;
-
-      const db = await getDb();
-      const clientMeta = extractClientMeta(req);
-      const result = await verifyCentralEd25519SsoToken(db, parsed.data.token);
-      if (!result.ok) {
-        await insertAppLog(
-          db,
-          'WARN',
-          'Ed25519SSO',
-          `Отклонён центральный SSO-токен (${result.code}): ${result.error} (IP ${clientMeta.ipAddress})`,
-        );
-        sendApiError(req, res, {
-          status: result.status,
-          code: result.code,
-          category: result.status === 409 ? 'conflict' : result.status === 403 ? 'forbidden' : result.status === 400 ? 'validation' : 'auth',
-          message: result.error,
-        });
-        return;
-      }
-
-      const session = await issueManagedSession(
-        db,
-        {
-          userId: `sso-${result.jti.slice(0, 8)}`,
-          email: result.actorEmail,
-          name: result.actorName,
-          role: result.delegatedRole,
-          branchIds: [],
-          authMethod: 'ed25519_sso',
-          mfaEnabled: true,
-        },
-        { ...clientMeta, mfaVerified: true, stepUpVerifiedAtMs: Date.now() },
-      );
-
-      await insertAppLog(
-        db,
-        'AUDIT',
-        'Ed25519SSO',
-        `Верифицирован центральный SSO (${result.delegatedRole}, kid=${result.kid}, jti=${result.jti.slice(0, 8)}, инстанс=${result.instanceId}) для ${result.actorEmail}. Причина: ${result.reason}`,
-      );
-
-      res.json({
-        ok: true,
-        kid: result.kid,
-        issuer: result.issuer,
-        instanceId: result.instanceId,
-        sessionRole: result.delegatedRole,
-        delegatedPermissions: result.delegatedPermissions,
-        sessionTtlSec: result.sessionTtlSec,
-        reason: result.reason,
-        actorEmail: result.actorEmail,
-        actorName: result.actorName,
-        jti: result.jti,
-        verifiedAt: result.verifiedAt,
-        token: session.token,
-        sessionId: session.sessionId,
-        user: session.principal,
-      });
-    } catch (err) {
-      console.error('SSO verify failed:', err);
-      sendApiError(req, res, {
-        status: 500,
-        code: 'SSO_VERIFY_FAILED',
-        category: 'internal',
-        message: 'Ошибка проверки Ed25519 SSO-токена.',
-      });
-    }
-  });
-
   // ---------------- STAFF INVITATIONS & PASSWORD RECOVERY ----------------
 
   app.get(
@@ -997,23 +918,6 @@ export function registerAuthRoutes(app: Express): void {
           code: 'USER_ALREADY_EXISTS',
           category: 'conflict',
           message: 'Пользователь с таким email уже создан.',
-        });
-        return;
-      }
-
-      const usage = await getLicenseUsageMetrics(db);
-      const staffLimit = await assertEntitlementLimit(db, 'staff', usage.activeStaffCount + 1);
-      if (!staffLimit.allowed) {
-        sendApiError(req, res, {
-          status: 402,
-          code: staffLimit.code,
-          category: 'business',
-          message: staffLimit.message,
-          context: {
-            resource: staffLimit.resource,
-            limit: staffLimit.limit,
-            currentCount: staffLimit.currentCount,
-          },
         });
         return;
       }
@@ -1339,23 +1243,6 @@ export function registerAuthRoutes(app: Express): void {
         }
         if (await getUserByEmail(db, email)) {
           res.status(409).json({ error: 'Сотрудник с таким email уже существует.' });
-          return;
-        }
-
-        const usage = await getLicenseUsageMetrics(db);
-        const staffLimit = await assertEntitlementLimit(db, 'staff', usage.activeStaffCount + 1);
-        if (!staffLimit.allowed) {
-          sendApiError(req, res, {
-            status: 402,
-            code: staffLimit.code,
-            category: 'business',
-            message: staffLimit.message,
-            context: {
-              resource: staffLimit.resource,
-              limit: staffLimit.limit,
-              currentCount: staffLimit.currentCount,
-            },
-          });
           return;
         }
 

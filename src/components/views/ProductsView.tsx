@@ -365,7 +365,7 @@ export function ProductsView() {
           </p>
         </div>
 
-        {!isManager && activeCatalogTab === 'products' && (
+        {!isManager && (
           <button
             type="button"
             onClick={openNewProductDrawer}
@@ -381,43 +381,7 @@ export function ProductsView() {
         )}
       </div>
 
-      {/* Catalog Module Segmented Tabs */}
-      <div
-        className="inline-flex flex-wrap gap-1 rounded-2xl p-1"
-        style={{ backgroundColor: 'var(--restavo-section)', border: '1px solid var(--restavo-border)' }}
-      >
-        {(
-          isManager
-            ? ([
-                { id: 'products', label: 'Товары и стоп-лист' },
-              ] as const)
-            : ([
-                { id: 'products', label: 'Товары и стоп-лист' },
-                { id: 'collections', label: 'Подборки' },
-                { id: 'recommendations', label: 'Рекомендации и сортировка' },
-                { id: 'import_export', label: 'Импорт / Экспорт и YML' },
-              ] as const)
-        ).map((tab) => {
-          const active = activeCatalogTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveCatalogTab(tab.id)}
-              className="rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap"
-              style={{
-                backgroundColor: active ? 'var(--restavo-surface)' : 'transparent',
-                color: active ? 'var(--restavo-heading)' : 'var(--restavo-muted)',
-                boxShadow: active ? '0 1px 2px rgba(0, 0, 0, 0.06)' : 'none',
-              }}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {!isManager && activeCatalogTab !== 'products' ? (
+      {activeCatalogTab !== 'products' ? (
         <CatalogMerchandisingHub activeTab={activeCatalogTab} />
       ) : (
         <>

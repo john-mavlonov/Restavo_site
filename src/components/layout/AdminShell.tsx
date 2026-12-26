@@ -43,6 +43,9 @@ const SECTION_META: Record<NavSectionId, { group: string; title: string }> = {
   products: { group: 'Меню', title: 'Товары и стоп-лист' },
   categories: { group: 'Меню', title: 'Категории и расписание' },
   modifiers: { group: 'Меню', title: 'Конструктор модификаторов' },
+  collections: { group: 'Меню', title: 'Подборки блюд' },
+  recommendations: { group: 'Меню', title: 'Рекомендации и сортировка' },
+  catalog_io: { group: 'Меню', title: 'Импорт / Экспорт и YML' },
   marketing: { group: 'Маркетинг', title: 'Акции, бонусы и гости' },
   analytics: { group: 'Аналитика', title: 'Выручка, ABC и отчёты' },
   design: { group: 'Дизайн сайта', title: 'Темы, стили, иконки и бренд' },
@@ -69,8 +72,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     role,
     setRole,
     effectiveRole,
-    viewAsOwner,
-    setViewAsOwner,
     currentManagerBranchIds,
     selectedBranchId,
     setSelectedBranchId,
@@ -80,8 +81,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     adminTheme,
     toggleAdminThemeMode,
     setQuickSearchOpen,
-    ssoSession,
-    exitSuperAdmin,
     authUser,
     logout,
     navigateToRoute,
@@ -136,6 +135,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           { id: 'products', label: 'Товары и стоп-лист', roles: ['SUPER_ADMIN', 'OWNER', 'BRANCH_MANAGER'] },
           { id: 'categories', label: 'Категории', roles: ['SUPER_ADMIN', 'OWNER'] },
           { id: 'modifiers', label: 'Модификаторы', roles: ['SUPER_ADMIN', 'OWNER'] },
+          { id: 'collections', label: 'Подборки', roles: ['SUPER_ADMIN', 'OWNER'] },
+          { id: 'recommendations', label: 'Рекомендации и сортировка', roles: ['SUPER_ADMIN', 'OWNER'] },
+          { id: 'catalog_io', label: 'Импорт / Экспорт', roles: ['SUPER_ADMIN', 'OWNER'] },
         ],
         icon: Bag4Icon,
         roles: ['SUPER_ADMIN', 'OWNER', 'BRANCH_MANAGER'],
@@ -439,40 +441,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       className="flex min-h-screen flex-col"
       style={{ backgroundColor: 'var(--restavo-bg)', color: 'var(--restavo-text)' }}
     >
-      {/* Super Admin thin support bar (only for SUPER_ADMIN) */}
-      {role === 'SUPER_ADMIN' && (
-        <div
-          className="flex flex-wrap items-center justify-between gap-2 px-4 py-1.5 text-xs"
-          style={{
-            backgroundColor: 'var(--restavo-accent)',
-            color: 'var(--restavo-accent-contrast)',
-          }}
-        >
-          <div className="flex items-center gap-2">
-            <ShieldCheckIcon size={15} />
-            <span className="font-medium">Поддержка RESTAVO · {ssoSession.actorName}</span>
-            {viewAsOwner && <span className="opacity-85">· Глазами владельца</span>}
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setViewAsOwner(!viewAsOwner)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-2.5 py-1 text-xs font-medium hover:bg-white/25 whitespace-nowrap"
-            >
-              {viewAsOwner ? <EyeClosedIcon size={14} /> : <EyeIcon size={14} />}
-              <span className="hidden sm:inline">{viewAsOwner ? 'Контур SA' : 'Глазами владельца'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={exitSuperAdmin}
-              className="rounded-lg bg-black/20 px-2.5 py-1 text-xs font-medium hover:bg-black/30"
-            >
-              Выйти
-            </button>
-          </div>
-        </div>
-      )}
-
       <div className="flex min-h-0 flex-1">
         {/* Desktop Sidebar */}
         <aside

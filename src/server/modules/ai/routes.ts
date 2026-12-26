@@ -3,7 +3,6 @@ import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { requireAuth, requirePermission, type AuthenticatedRequest } from '../../auth.ts';
 import { sendApiError } from '../../core/apiErrors.ts';
 import { ModifierAiSuggestSchema, PromotionAiSuggestSchema } from '../../core/contracts.ts';
-import { assertModuleEntitled } from '../../core/licensing.ts';
 import { sanitizeString } from '../../core/sanitize.ts';
 import { parseZodOrRespond } from '../../core/validation.ts';
 import { getDb } from '../../db.ts';
@@ -11,30 +10,6 @@ import type { ModifierAiSuggestionResult, PromotionAiDraftResult } from '../../.
 
 export function registerAiRoutes(app: Express): void {
   app.post('/api/ai/strategy', requireAuth, requirePermission('ai.use'), async (req, res) => {
-    try {
-      const db = await getDb();
-      const entitlement = await assertModuleEntitled(db, 'ai_gateway');
-      if (!entitlement.allowed) {
-        sendApiError(req, res, {
-          status: 402,
-          code: entitlement.code,
-          category: 'business',
-          message: entitlement.message,
-          context: { moduleKey: entitlement.moduleKey },
-        });
-        return;
-      }
-    } catch (err) {
-      console.error('AI entitlement check failed:', err);
-      sendApiError(req, res, {
-        status: 500,
-        code: 'ENTITLEMENT_CHECK_FAILED',
-        category: 'internal',
-        message: 'Не удалось проверить лицензию модуля AI Gateway.',
-      });
-      return;
-    }
-
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
       res.status(503).json({
@@ -115,30 +90,6 @@ export function registerAiRoutes(app: Express): void {
     async (req, res) => {
       const parsed = parseZodOrRespond(ModifierAiSuggestSchema, req.body, req, res);
       if (!parsed.ok) return;
-
-      try {
-        const db = await getDb();
-        const entitlement = await assertModuleEntitled(db, 'ai_gateway');
-        if (!entitlement.allowed) {
-          sendApiError(req, res, {
-            status: 402,
-            code: entitlement.code,
-            category: 'business',
-            message: entitlement.message,
-            context: { moduleKey: entitlement.moduleKey },
-          });
-          return;
-        }
-      } catch (err) {
-        console.error('AI modifier suggest entitlement check failed:', err);
-        sendApiError(req, res, {
-          status: 500,
-          code: 'ENTITLEMENT_CHECK_FAILED',
-          category: 'internal',
-          message: 'Не удалось проверить лицензию модуля AI Gateway.',
-        });
-        return;
-      }
 
       const apiKey = process.env.GEMINI_API_KEY;
       if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
@@ -284,30 +235,6 @@ export function registerAiRoutes(app: Express): void {
     async (req, res) => {
       const parsed = parseZodOrRespond(PromotionAiSuggestSchema, req.body ?? {}, req, res);
       if (!parsed.ok) return;
-
-      try {
-        const db = await getDb();
-        const entitlement = await assertModuleEntitled(db, 'ai_gateway');
-        if (!entitlement.allowed) {
-          sendApiError(req, res, {
-            status: 402,
-            code: entitlement.code,
-            category: 'business',
-            message: entitlement.message,
-            context: { moduleKey: entitlement.moduleKey },
-          });
-          return;
-        }
-      } catch (err) {
-        console.error('AI promotion suggest entitlement check failed:', err);
-        sendApiError(req, res, {
-          status: 500,
-          code: 'ENTITLEMENT_CHECK_FAILED',
-          category: 'internal',
-          message: 'Не удалось проверить лицензию модуля AI Gateway.',
-        });
-        return;
-      }
 
       const apiKey = process.env.GEMINI_API_KEY;
       if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {

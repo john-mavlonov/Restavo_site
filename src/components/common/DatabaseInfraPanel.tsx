@@ -97,10 +97,6 @@ const TABLE_LABELS: Record<string, string> = {
   rbac_approval_requests: 'Запросы согласования',
   security_anomaly_events: 'Аномалии безопасности',
   webhook_replay_guard: 'Защита вебхуков (Replay)',
-  instance_identity: 'Идентичность инстанса',
-  sso_trusted_keys: 'Доверенные ключи SSO',
-  license_leases: 'Подписанные Lease лицензии',
-  license_mode_history: 'История режимов лицензии',
 };
 
 function formatRuTimestamp(iso: string): string {

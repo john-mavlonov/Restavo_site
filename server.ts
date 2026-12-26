@@ -1,12 +1,16 @@
 import dotenv from 'dotenv';
 import express from 'express';
+import fs from 'node:fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createApp } from './src/server/app.ts';
 import { defaultWorkerRunner } from './src/server/core/workerRunner.ts';
 import { startUpdateChecker } from './src/server/core/updaterService.ts';
-import { closeDb, initDb } from './src/server/db.ts';
+import { closeDb, getAppSetting, initDb } from './src/server/db.ts';
+import { buildIconBundle } from './src/server/iconService.ts';
 import { refreshIntegrationsRuntimeCache } from './src/server/integrations.ts';
+import { INITIAL_BRAND_SETTINGS, INITIAL_STOREFRONT_CONFIG } from './src/data/seedData.ts';
+import type { BrandSettings, StorefrontConfig } from './src/types/domain.ts';
 
 dotenv.config();
 
@@ -31,8 +35,42 @@ async function startServer(): Promise<void> {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
+    const indexHtmlPath = path.join(distPath, 'index.html');
+    const rawIndexHtml = fs.existsSync(indexHtmlPath)
+      ? fs.readFileSync(indexHtmlPath, 'utf8')
+      : '';
+
+    let cachedBootstrapScript = '';
+    let cachedBootstrapAt = 0;
+
+    const getSsrBootstrapScript = async (): Promise<string> => {
+      const now = Date.now();
+      if (cachedBootstrapScript && now - cachedBootstrapAt < 2000) {
+        return cachedBootstrapScript;
+      }
+      try {
+        const [iconBundle, storefrontConfig, brandSettings] = await Promise.all([
+          buildIconBundle(db),
+          getAppSetting<StorefrontConfig>(db, 'storefront_config', INITIAL_STOREFRONT_CONFIG),
+          getAppSetting<BrandSettings>(db, 'brand_settings', INITIAL_BRAND_SETTINGS),
+        ]);
+        const safeJson = JSON.stringify({
+          iconBundle,
+          storefrontConfig,
+          brandSettings,
+        }).replace(/</g, '\\u003c');
+        cachedBootstrapScript = `<script>window.__RESTAVO_BOOTSTRAP__=${safeJson};</script>`;
+        cachedBootstrapAt = now;
+        return cachedBootstrapScript;
+      } catch (err) {
+        console.error('SSR bootstrap injection failed:', err);
+        return '';
+      }
+    };
+
     app.use(
       express.static(distPath, {
+        index: false,
         setHeaders: (res, filePath) => {
           if (
             filePath.endsWith('index.html') ||
@@ -44,9 +82,18 @@ async function startServer(): Promise<void> {
         },
       }),
     );
-    app.get('*', (_req, res) => {
+    app.get('*', async (_req, res) => {
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-      res.sendFile(path.join(distPath, 'index.html'));
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      if (!rawIndexHtml) {
+        res.sendFile(indexHtmlPath);
+        return;
+      }
+      const scriptTag = await getSsrBootstrapScript();
+      const html = scriptTag
+        ? rawIndexHtml.replace('</head>', `  ${scriptTag}\n  </head>`)
+        : rawIndexHtml;
+      res.send(html);
     });
   }
 

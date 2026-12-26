@@ -12,6 +12,7 @@ import { DashboardView } from './components/views/DashboardView';
 import { OrdersBoardView } from './components/views/OrdersBoardView';
 import { ReservationsView } from './components/views/ReservationsView';
 import { ProductsView } from './components/views/ProductsView';
+import { CatalogMerchandisingHub } from './components/views/CatalogMerchandisingHub';
 import { CategoriesView } from './components/views/CategoriesView';
 import { ModifiersView } from './components/views/ModifiersView';
 import { MarketingView } from './components/views/MarketingView';
@@ -42,6 +43,19 @@ function AdminWorkspaceRouter() {
 
       {appRoute === 'storefront' ? (
         <PublicStorefrontPage />
+      ) : !authUser && isHydratingAdmin ? (
+        <div
+          className="flex min-h-screen items-center justify-center p-6"
+          style={{ backgroundColor: 'var(--restavo-bg, #F6F5F0)', color: 'var(--restavo-heading, #171717)' }}
+        >
+          <div className="flex flex-col items-center gap-3 text-center">
+            <div
+              className="h-9 w-9 animate-spin rounded-full border-2 border-t-transparent"
+              style={{ borderColor: 'var(--restavo-accent, #4F46E5)', borderTopColor: 'transparent' }}
+            />
+            <div className="text-xs font-medium opacity-75">Восстанавливаем сессию админки…</div>
+          </div>
+        </div>
       ) : !authUser ? (
         <AdminAuthScreen />
       ) : (
@@ -68,6 +82,9 @@ function AdminWorkspaceRouter() {
                 {activeSection === 'products' && <ProductsView />}
                 {activeSection === 'categories' && <CategoriesView />}
                 {activeSection === 'modifiers' && <ModifiersView />}
+                {activeSection === 'collections' && <CatalogMerchandisingHub activeTab="collections" />}
+                {activeSection === 'recommendations' && <CatalogMerchandisingHub activeTab="recommendations" />}
+                {activeSection === 'catalog_io' && <CatalogMerchandisingHub activeTab="import_export" />}
                 {activeSection === 'marketing' && <MarketingView />}
                 {activeSection === 'analytics' && <AnalyticsView />}
                 {activeSection === 'design' && <StorefrontDesignView />}

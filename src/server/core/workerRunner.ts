@@ -37,7 +37,6 @@ import { sendOrderToBranchTelegram, syncOrderTelegramMessage } from '../telegram
 import { reconcilePendingAndUnknownPayments } from '../payments.ts';
 import { expireStaleQuotesAndHolds } from './checkoutPipeline.ts';
 import { purgeExpiredIdempotencyKeys } from './idempotency.ts';
-import { runLicenseHeartbeat } from './licensing.ts';
 import {
   claimNextJob,
   completeJob,
@@ -352,14 +351,9 @@ const defaultHandlers: Record<string, JobHandler> = {
     };
   },
 
-  'ops.license_heartbeat': async ({ db, reportProgress }) => {
-    await reportProgress(35);
-    const result = await runLicenseHeartbeat(db, { actor: 'Worker:HeartbeatAgent' });
-    await reportProgress(95);
-    return {
-      ...result,
-      verifiedAt: new Date().toISOString(),
-    };
+  'ops.license_heartbeat': async ({ reportProgress }) => {
+    await reportProgress(100);
+    return { skipped: true, reason: 'self_hosted_mode', verifiedAt: new Date().toISOString() };
   },
 
   'ops.backup_verify': async ({ db, reportProgress }) => {

@@ -662,65 +662,7 @@ export function AdminAuthScreen() {
                 </div>
               </div>
 
-              {!ssoOpen ? (
-                <button
-                  type="button"
-                  onClick={() => setSsoOpen(true)}
-                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold transition-colors"
-                  style={{
-                    backgroundColor: 'var(--restavo-section)',
-                    border: '1px solid var(--restavo-border)',
-                    color: 'var(--restavo-heading)',
-                  }}
-                >
-                  <AppIcon name="shield" size={15} style={{ color: 'var(--restavo-accent)' }} />
-                  <span>Войти по подписанному Ed25519 SSO-токену</span>
-                </button>
-              ) : (
-                <form onSubmit={handleSsoSubmit} className="space-y-2.5">
-                  <textarea
-                    rows={2}
-                    value={ssoToken}
-                    onChange={(e) => setSsoToken(e.target.value)}
-                    placeholder="Вставьте одноразовый Ed25519 токен из RESTAVO Control Plane…"
-                    className="w-full rounded-xl p-2.5 font-mono text-xs outline-none"
-                    style={{
-                      backgroundColor: 'var(--restavo-section)',
-                      border: '1px solid var(--restavo-border)',
-                      color: 'var(--restavo-heading)',
-                    }}
-                  />
-                  <div className="flex gap-2">
-                    <button
-                      type="submit"
-                      disabled={ssoLoading || !ssoToken.trim()}
-                      className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold disabled:opacity-50"
-                      style={{
-                        backgroundColor: 'var(--restavo-accent)',
-                        color: 'var(--restavo-accent-contrast)',
-                      }}
-                    >
-                      <AppIcon name="shield" size={14} />
-                      <span>{ssoLoading ? 'Проверка подписи…' : 'Проверить Ed25519'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSsoOpen(false);
-                        setSsoToken('');
-                      }}
-                      className="inline-flex h-9 items-center justify-center rounded-xl px-3 text-xs font-medium"
-                      style={{
-                        backgroundColor: 'var(--restavo-section)',
-                        border: '1px solid var(--restavo-border)',
-                        color: 'var(--restavo-muted)',
-                      }}
-                    >
-                      Отмена
-                    </button>
-                  </div>
-                </form>
-              )}
+              {null}
             </>
           )}
 

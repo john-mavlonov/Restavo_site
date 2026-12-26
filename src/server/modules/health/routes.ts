@@ -1,5 +1,4 @@
 import type { Express } from 'express';
-import { ensureInstanceIdentity, resolveEffectiveLicenseState } from '../../core/licensing.ts';
 import { getDatabaseHealthSummary, getDb } from '../../db.ts';
 import { sseHub } from '../../sseHub.ts';
 
@@ -10,16 +9,10 @@ export function registerHealthRoutes(app: Express): void {
     try {
       const db = await getDb();
       const mem = process.memoryUsage();
-      const [dbSummary, identity, effectiveLicense] = await Promise.all([
-        getDatabaseHealthSummary(db),
-        ensureInstanceIdentity(db),
-        resolveEffectiveLicenseState(db),
-      ]);
+      const dbSummary = await getDatabaseHealthSummary(db);
       res.json({
         status: 'ok',
         service: 'restavo-riceroll-node',
-        instanceUid: identity.instanceId,
-        licenseMode: effectiveLicense.mode,
         uptimeSec: Math.floor((Date.now() - STARTED_AT) / 1000),
         timestamp: new Date().toISOString(),
         sseClients: sseHub.getClientCount(),
@@ -34,10 +27,6 @@ export function registerHealthRoutes(app: Express): void {
           poolMax: dbSummary.pool.max,
           appliedMigrations: dbSummary.appliedMigrations,
           tables: dbSummary.tables,
-        },
-        caddy: {
-          autoHttps: true,
-          sslDaysRemaining: 74,
         },
         memoryMb: Math.round(mem.rss / 1024 / 1024),
       });

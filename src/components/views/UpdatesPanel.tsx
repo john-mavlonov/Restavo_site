@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Switch } from '@mantine/core';
 import { apiV1 } from '../../api/client';
 import {
@@ -79,6 +79,25 @@ function isNewerSemver(candidate: string, current: string): boolean {
   return false;
 }
 
+function detectStepProgress(progress: UpdateProgressData | null): { step: number; label: string; pct: number } {
+  if (!progress) return { step: 0, label: 'Подготовка…', pct: 0 };
+  if (progress.status === 'success') return { step: 4, label: 'Готово', pct: 100 };
+  const joined = progress.logLines.join('\n');
+  if (joined.includes('[4/4]') || joined.includes('/api/health')) {
+    return { step: 4, label: 'Шаг 4/4 · Проверка /api/health', pct: 90 };
+  }
+  if (joined.includes('[3/4]') || joined.includes('Пересобираем')) {
+    return { step: 3, label: 'Шаг 3/4 · Сборка и перезапуск app + worker', pct: 65 };
+  }
+  if (joined.includes('[2/4]') || joined.includes('Загружаем код')) {
+    return { step: 2, label: 'Шаг 2/4 · Загрузка версии с GitHub', pct: 40 };
+  }
+  if (joined.includes('[1/4]') || joined.includes('бэкап')) {
+    return { step: 1, label: 'Шаг 1/4 · Автобэкап PostgreSQL', pct: 20 };
+  }
+  return { step: 1, label: 'Запуск процесса обновления…', pct: 10 };
+}
+
 export function UpdatesPanel({
   onNotify,
   onStatusChange,
@@ -99,6 +118,11 @@ export function UpdatesPanel({
   const [progress, setProgress] = useState<UpdateProgressData | null>(null);
   const [polling, setPolling] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
+  const [applyingTag, setApplyingTag] = useState<string | null>(null);
+  const [reloadCountdown, setReloadCountdown] = useState<number | null>(null);
+  const consoleRef = useRef<HTMLPreElement | null>(null);
+
+  const isUpdating = Boolean(applyingTag) || progress?.status === 'running' || polling;
 
   const syncFromResponse = (res: UpdateStatusData) => {
     setData(res);
@@ -118,7 +142,10 @@ export function UpdatesPanel({
             .getUpdateProgress()
             .then((prog) => {
               setProgress(prog);
-              if (prog.status === 'running') setPolling(true);
+              if (prog.status === 'running') {
+                setApplyingTag(prog.targetTag || 'update');
+                setPolling(true);
+              }
             })
             .catch(() => null);
         }
@@ -128,6 +155,14 @@ export function UpdatesPanel({
       });
   }, []);
 
+  // Auto-scroll live terminal console to bottom whenever new lines arrive
+  useEffect(() => {
+    if (consoleRef.current) {
+      consoleRef.current.scrollTop = consoleRef.current.scrollHeight;
+    }
+  }, [progress?.logLines?.length]);
+
+  // Live 1.5s polling of updater-agent progress (survives container restart)
   useEffect(() => {
     if (!polling) return;
     let active = true;
@@ -139,14 +174,17 @@ export function UpdatesPanel({
         setProgress(prog);
         if (prog.status === 'success') {
           setPolling(false);
+          setApplyingTag(null);
+          setReloadCountdown(3);
           apiV1.getUpdateStatus().then(syncFromResponse).catch(() => null);
           onNotify?.(
             `Обновление ${prog.targetTag} завершено`,
-            'Товары, категории и заказы сохранены. Обновите страницу.',
+            'Товары, категории и заказы сохранены. Страница обновится автоматически.',
             'success',
           );
         } else if (prog.status === 'failed') {
           setPolling(false);
+          setApplyingTag(null);
           onNotify?.('Ошибка обновления', 'Выполнен автооткат на предыдущую версию. См. лог ниже.', 'error');
         }
       } catch {
@@ -154,16 +192,31 @@ export function UpdatesPanel({
         if (active) setReconnecting(true);
       }
     };
+    void poll();
     const timer = window.setInterval(() => {
       void poll();
-    }, 2000);
+    }, 1500);
     return () => {
       active = false;
       window.clearInterval(timer);
     };
   }, [polling]);
 
+  // Auto-reload page countdown after successful update
+  useEffect(() => {
+    if (reloadCountdown === null) return;
+    if (reloadCountdown <= 0) {
+      window.location.reload();
+      return;
+    }
+    const t = window.setTimeout(() => {
+      setReloadCountdown((c) => (c !== null ? c - 1 : null));
+    }, 1000);
+    return () => window.clearTimeout(t);
+  }, [reloadCountdown]);
+
   const handleCheckNow = async () => {
+    if (isUpdating) return;
     setChecking(true);
     try {
       const res = await apiV1.checkUpdatesNow();
@@ -184,6 +237,7 @@ export function UpdatesPanel({
 
   const handleSaveConfig = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isUpdating) return;
     setSavingCfg(true);
     try {
       const res = await apiV1.saveUpdateConfig({
@@ -203,6 +257,7 @@ export function UpdatesPanel({
   };
 
   const handleClearToken = async () => {
+    if (isUpdating) return;
     setSavingCfg(true);
     try {
       const res = await apiV1.saveUpdateConfig({
@@ -222,6 +277,9 @@ export function UpdatesPanel({
   };
 
   const handleApply = async (tag: string, action: 'update' | 'rollback') => {
+    if (isUpdating) return;
+    setApplyingTag(tag);
+    setReloadCountdown(null);
     try {
       const res = await apiV1.applyUpdate(tag, action);
       setManualCmd(res.command);
@@ -235,9 +293,11 @@ export function UpdatesPanel({
           startedAt: new Date().toISOString(),
           finishedAt: '',
           exitCode: null,
-          logLines: [`Запуск ${action} → ${tag} (создаётся автобэкап БД, товары и категории не затрагиваются)…`],
+          logLines: [`[${new Date().toLocaleTimeString('ru-RU')}] Запуск ${action} → ${tag} (создаётся автобэкап БД, товары и категории не затрагиваются)…`],
         });
         setPolling(true);
+      } else {
+        setApplyingTag(null);
       }
       onNotify?.(
         res.triggered ? 'Обновление запущено в 1 клик' : 'Команда готова',
@@ -245,6 +305,7 @@ export function UpdatesPanel({
         res.triggered ? 'success' : 'info',
       );
     } catch (err) {
+      setApplyingTag(null);
       onNotify?.('Ошибка запуска обновления', err instanceof Error ? err.message : '', 'error');
     }
   };
@@ -258,11 +319,12 @@ export function UpdatesPanel({
 
   const current = data?.currentVersion || 'v1.0.0';
   const releases = data?.releases || [];
+  const stepMeta = useMemo(() => detectStepProgress(progress), [progress]);
 
   return (
     <div className="space-y-4">
       {/* Header Status Card */}
-      <section className="restavo-surface p-5 space-y-4">
+      <section className="restavo-surface space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3.5">
             <div
@@ -336,7 +398,7 @@ export function UpdatesPanel({
                 {data?.webhookEnabled && (
                   <>
                     <span>·</span>
-                    <span style={{ color: '#059669' }}>Webhook-агент активен</span>
+                    <span style={{ color: '#059669' }}>1-клик агент активен</span>
                   </>
                 )}
               </div>
@@ -360,8 +422,9 @@ export function UpdatesPanel({
             </a>
             <button
               type="button"
+              disabled={isUpdating}
               onClick={() => setShowConfig((v) => !v)}
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-3 text-[12.5px] font-semibold transition-colors cursor-pointer"
+              className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 text-[12.5px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
               style={{
                 backgroundColor: showConfig ? 'var(--restavo-accent-soft)' : 'var(--restavo-section)',
                 border: `1px solid ${showConfig ? 'var(--restavo-accent)' : 'var(--restavo-border)'}`,
@@ -374,16 +437,36 @@ export function UpdatesPanel({
             <button
               type="button"
               onClick={handleCheckNow}
-              disabled={checking}
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-4 text-[12.5px] font-semibold transition-opacity disabled:opacity-55 cursor-pointer"
+              disabled={checking || isUpdating}
+              className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3.5 text-[12.5px] font-semibold transition-opacity disabled:cursor-not-allowed disabled:opacity-50"
               style={{
-                backgroundColor: 'var(--restavo-accent)',
-                color: '#FFFFFF',
+                backgroundColor: data?.updateAvailable ? 'var(--restavo-section)' : 'var(--restavo-accent)',
+                border: data?.updateAvailable ? '1px solid var(--restavo-border)' : undefined,
+                color: data?.updateAvailable ? 'var(--restavo-heading)' : '#FFFFFF',
               }}
             >
               <RefreshCircleIcon size={15} className={checking ? 'animate-spin' : ''} />
-              <span>{checking ? 'Проверка…' : 'Проверить обновления'}</span>
+              <span>{checking ? 'Проверка…' : 'Проверить'}</span>
             </button>
+            {data?.updateAvailable && data.latestVersion && (
+              <button
+                type="button"
+                disabled={isUpdating}
+                onClick={() => handleApply(data.latestVersion, 'update')}
+                className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 text-[12.5px] font-bold shadow-xs transition-opacity disabled:cursor-not-allowed disabled:opacity-55"
+                style={{
+                  backgroundColor: 'var(--restavo-accent)',
+                  color: '#FFFFFF',
+                }}
+              >
+                {isUpdating ? (
+                  <RefreshCircleIcon size={15} className="animate-spin" />
+                ) : (
+                  <DownloadMinimalisticIcon size={15} />
+                )}
+                <span>{isUpdating ? 'Обновление…' : `Обновить до ${data.latestVersion}`}</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -422,8 +505,8 @@ export function UpdatesPanel({
                     <button
                       type="button"
                       onClick={handleClearToken}
-                      disabled={savingCfg}
-                      className="text-[11px] font-semibold underline cursor-pointer"
+                      disabled={savingCfg || isUpdating}
+                      className="cursor-pointer text-[11px] font-semibold underline"
                       style={{ color: '#DC2626' }}
                     >
                       Очистить токен
@@ -475,8 +558,8 @@ export function UpdatesPanel({
 
               <button
                 type="submit"
-                disabled={savingCfg}
-                className="inline-flex h-9 items-center justify-center rounded-xl px-4 text-[12.5px] font-semibold cursor-pointer disabled:opacity-55"
+                disabled={savingCfg || isUpdating}
+                className="inline-flex h-9 cursor-pointer items-center justify-center rounded-xl px-4 text-[12.5px] font-semibold disabled:opacity-55"
                 style={{
                   backgroundColor: 'var(--restavo-accent)',
                   color: '#FFFFFF',
@@ -533,65 +616,98 @@ export function UpdatesPanel({
           )}
         </div>
 
-        {/* Live 1-click update progress & terminal log */}
+        {/* Live Real-Time Terminal Console & Step Progress */}
         {progress && progress.status !== 'idle' && (
           <div
-            className="space-y-2.5 rounded-xl p-4"
+            className="space-y-3 rounded-2xl p-4"
             style={{
-              backgroundColor: 'var(--restavo-section)',
+              backgroundColor: '#0B101B',
               border: `1px solid ${
                 progress.status === 'success'
-                  ? 'rgba(16, 185, 129, 0.45)'
+                  ? 'rgba(16, 185, 129, 0.55)'
                   : progress.status === 'failed'
-                    ? 'rgba(220, 38, 38, 0.45)'
-                    : 'var(--restavo-accent)'
+                    ? 'rgba(239, 68, 68, 0.55)'
+                    : 'rgba(99, 102, 241, 0.55)'
               }`,
+              color: '#E2E8F0',
             }}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-[13px] font-bold" style={{ color: 'var(--restavo-heading)' }}>
+              <div className="flex items-center gap-2.5 text-[13px] font-bold">
                 {progress.status === 'running' && (
-                  <RefreshCircleIcon size={16} className="animate-spin" style={{ color: 'var(--restavo-accent)' }} />
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/20 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">
+                    <span className="h-2 w-2 animate-pulse rounded-full bg-indigo-400" />
+                    {reconnecting ? 'ПЕРЕЗАПУСК…' : 'LIVE'}
+                  </span>
                 )}
                 {progress.status === 'success' && (
-                  <CheckCircleIcon size={16} style={{ color: '#059669' }} />
+                  <CheckCircleIcon size={17} style={{ color: '#34D399' }} />
                 )}
                 {progress.status === 'failed' && (
-                  <DangerTriangleIcon size={16} style={{ color: '#DC2626' }} />
+                  <DangerTriangleIcon size={17} style={{ color: '#F87171' }} />
                 )}
-                <span>
+                <span className="text-white">
                   {progress.status === 'running'
-                    ? `${reconnecting ? 'Перезапуск контейнера…' : 'Выполняется'} ${progress.action} → ${progress.targetTag}`
+                    ? `${progress.action === 'rollback' ? 'Откат' : 'Обновление'} → ${progress.targetTag} · ${stepMeta.label}`
                     : progress.status === 'success'
-                      ? `Готово: ${progress.action} → ${progress.targetTag} выполнен успешно`
-                      : `Ошибка ${progress.action} → ${progress.targetTag} (код ${progress.exitCode ?? 'err'})`}
+                      ? `Готово: ${progress.action === 'rollback' ? 'откат' : 'обновление'} → ${progress.targetTag} завершён`
+                      : `Ошибка (${progress.action} → ${progress.targetTag}, код ${progress.exitCode ?? 'err'})`}
                 </span>
               </div>
+
               {progress.status === 'success' && (
-                <button
-                  type="button"
-                  onClick={() => window.location.reload()}
-                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-semibold"
-                  style={{ backgroundColor: 'var(--restavo-accent)', color: '#FFFFFF' }}
-                >
-                  <RefreshCircleIcon size={14} />
-                  <span>Обновить страницу</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  {reloadCountdown !== null && (
+                    <span className="font-mono-tabular text-[11.5px] text-emerald-300">
+                      Автообновление через {reloadCountdown} сек…
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => window.location.reload()}
+                    className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg bg-emerald-600 px-2.5 text-[11.5px] font-semibold text-white hover:bg-emerald-500"
+                  >
+                    <RefreshCircleIcon size={13} />
+                    <span>Обновить сейчас</span>
+                  </button>
+                  {reloadCountdown !== null && (
+                    <button
+                      type="button"
+                      onClick={() => setReloadCountdown(null)}
+                      className="h-7 cursor-pointer rounded-lg border border-slate-700 px-2 text-[11px] text-slate-300 hover:text-white"
+                    >
+                      Отмена
+                    </button>
+                  )}
+                </div>
               )}
             </div>
 
-            {progress.logLines.length > 0 && (
-              <pre
-                className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-lg p-3 font-mono text-[11.5px] leading-relaxed"
+            {/* Step Progress Bar */}
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+              <div
+                className="h-full rounded-full transition-all duration-500"
                 style={{
-                  backgroundColor: 'var(--restavo-surface)',
-                  border: '1px solid var(--restavo-border)',
-                  color: 'var(--restavo-text)',
+                  width: `${stepMeta.pct}%`,
+                  backgroundColor:
+                    progress.status === 'failed'
+                      ? '#EF4444'
+                      : progress.status === 'success'
+                        ? '#10B981'
+                        : '#6366F1',
                 }}
-              >
-                {progress.logLines.slice(-25).join('\n')}
-              </pre>
-            )}
+              />
+            </div>
+
+            {/* Live scrolling terminal log */}
+            <pre
+              ref={consoleRef}
+              className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded-xl bg-black/50 p-3 font-mono text-[11.5px] leading-relaxed text-slate-200"
+            >
+              {progress.logLines.length > 0
+                ? progress.logLines.slice(-60).join('\n')
+                : 'Ожидание вывода от агента обновлений…'}
+            </pre>
           </div>
         )}
 
@@ -613,7 +729,7 @@ export function UpdatesPanel({
             <button
               type="button"
               onClick={() => copyCommand(manualCmd)}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold cursor-pointer"
+              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold"
               style={{
                 backgroundColor: 'var(--restavo-surface)',
                 border: '1px solid var(--restavo-border)',
@@ -634,7 +750,7 @@ export function UpdatesPanel({
       {/* Releases Changelog Feed */}
       <div className="space-y-3">
         {releases.length === 0 ? (
-          <section className="restavo-surface p-8 text-center space-y-2">
+          <section className="restavo-surface space-y-2 p-8 text-center">
             <p className="text-[14px] font-semibold" style={{ color: 'var(--restavo-heading)' }}>
               Релизы в репозитории пока не опубликованы
             </p>
@@ -643,17 +759,18 @@ export function UpdatesPanel({
               <code className="font-mono font-semibold" style={{ color: 'var(--restavo-heading)' }}>
                 v1.0.0
               </code>{' '}
-              на GitHub, GitHub Actions соберёт образ GHCR и список изменений появится здесь автоматически.
+              на GitHub, список изменений появится здесь автоматически.
             </p>
           </section>
         ) : (
           releases.map((rel) => {
             const isCurrent = rel.tagName === current;
             const isNewer = !isCurrent && isNewerSemver(rel.tagName, current);
+            const isThisActive = applyingTag === rel.tagName && isUpdating;
             return (
               <article
                 key={rel.tagName}
-                className="restavo-surface p-5 space-y-3"
+                className="restavo-surface space-y-3 p-5"
                 style={{
                   borderColor: isCurrent ? 'rgba(16, 185, 129, 0.45)' : undefined,
                 }}
@@ -698,8 +815,9 @@ export function UpdatesPanel({
                     {!isCurrent && (
                       <button
                         type="button"
+                        disabled={isUpdating}
                         onClick={() => handleApply(rel.tagName, isNewer ? 'update' : 'rollback')}
-                        className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold cursor-pointer"
+                        className="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold transition-opacity disabled:cursor-not-allowed disabled:opacity-45"
                         style={
                           isNewer
                             ? {
@@ -713,8 +831,16 @@ export function UpdatesPanel({
                               }
                         }
                       >
-                        {isNewer ? <DownloadMinimalisticIcon size={14} /> : <RestartIcon size={14} />}
-                        <span>{isNewer ? 'Установить' : 'Откатиться'}</span>
+                        {isThisActive ? (
+                          <RefreshCircleIcon size={14} className="animate-spin" />
+                        ) : isNewer ? (
+                          <DownloadMinimalisticIcon size={14} />
+                        ) : (
+                          <RestartIcon size={14} />
+                        )}
+                        <span>
+                          {isThisActive ? 'Выполняется…' : isNewer ? 'Установить' : 'Откатиться'}
+                        </span>
                       </button>
                     )}
                   </div>
@@ -766,7 +892,7 @@ export function UpdatesPanel({
         <button
           type="button"
           onClick={() => copyCommand('sudo restavo update')}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold cursor-pointer"
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold"
           style={{
             backgroundColor: 'var(--restavo-section)',
             border: '1px solid var(--restavo-border)',

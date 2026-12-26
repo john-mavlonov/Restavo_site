@@ -31,8 +31,39 @@ interface IconScopeValue {
 const IconContext = createContext<IconContextValue | null>(null);
 const IconScopeContext = createContext<IconScopeValue>({});
 
+const ICON_BUNDLE_CACHE_KEY = 'restavo_icon_bundle_cache_v1';
+
+function readInitialIconBundle(): IconBundleResponse | null {
+  if (typeof window === 'undefined') return null;
+  const ssr = (window as unknown as { __RESTAVO_BOOTSTRAP__?: { iconBundle?: IconBundleResponse } })
+    .__RESTAVO_BOOTSTRAP__?.iconBundle;
+  if (ssr && ssr.resolved && typeof ssr.resolved === 'object') {
+    return ssr;
+  }
+  try {
+    const raw = window.localStorage.getItem(ICON_BUNDLE_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as IconBundleResponse;
+    if (parsed && parsed.resolved && typeof parsed.resolved === 'object') {
+      return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function writeCachedIconBundle(data: IconBundleResponse): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(ICON_BUNDLE_CACHE_KEY, JSON.stringify(data));
+  } catch {
+    // ignore quota errors
+  }
+}
+
 // Shared client-side memory cache & in-flight deduplication so multiple mounts never duplicate requests
-let sharedBundleCache: IconBundleResponse | null = null;
+let sharedBundleCache: IconBundleResponse | null = readInitialIconBundle();
 let sharedBundlePromise: Promise<IconBundleResponse> | null = null;
 
 async function fetchPublicIconBundle(force = false): Promise<IconBundleResponse> {
@@ -46,6 +77,7 @@ async function fetchPublicIconBundle(force = false): Promise<IconBundleResponse>
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = (await res.json()) as IconBundleResponse;
       sharedBundleCache = data;
+      writeCachedIconBundle(data);
       return data;
     })
     .finally(() => {
@@ -89,7 +121,8 @@ export function IconProvider({ children, previewBundle, defaultArea }: IconProvi
     }
 
     let cancelled = false;
-    void fetchPublicIconBundle(false)
+    // Always revalidate in background (force=true if already seeded from cache/SSR) so admin edits reflect cleanly
+    void fetchPublicIconBundle(Boolean(sharedBundleCache))
       .then((data) => {
         if (!cancelled && mountedRef.current) {
           setBundle(data);
@@ -97,7 +130,6 @@ export function IconProvider({ children, previewBundle, defaultArea }: IconProvi
         }
       })
       .catch(() => {
-        // Fallback built-in SVGs remain active if network is unavailable
         if (!cancelled && mountedRef.current) setReady(true);
       });
 
@@ -124,6 +156,7 @@ export function IconProvider({ children, previewBundle, defaultArea }: IconProvi
     (nextBundle: IconBundleResponse) => {
       if (!isPreview) {
         sharedBundleCache = nextBundle;
+        writeCachedIconBundle(nextBundle);
       }
       setBundle(nextBundle);
       setReady(true);

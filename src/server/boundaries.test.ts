@@ -93,8 +93,6 @@ test('Modular monolith createApp mounts all 14 modules and guards /api/admin/ops
     assert.ok(healthBody.database.appliedMigrations >= 2);
 
     // 2. Unauthenticated requests to SUPER_ADMIN ops routes return 401
-    const unauthArchRes = await fetch(`${baseUrl}/api/admin/ops/architecture`);
-    assert.equal(unauthArchRes.status, 401);
     const unauthDbRes = await fetch(`${baseUrl}/api/admin/ops/database`);
     assert.equal(unauthDbRes.status, 401);
 
@@ -115,12 +113,12 @@ test('Modular monolith createApp mounts all 14 modules and guards /api/admin/ops
       branchIds: [],
       authMethod: 'password',
     });
-    const ownerRes = await fetch(`${baseUrl}/api/admin/ops/architecture`, {
+    const ownerRes = await fetch(`${baseUrl}/api/admin/ops/database`, {
       headers: { Authorization: `Bearer ${ownerToken}` },
     });
     assert.equal(ownerRes.status, 403);
 
-    // 4. SUPER_ADMIN gets 200 on both architecture and PostgreSQL ops routes
+    // 4. SUPER_ADMIN gets 200 on PostgreSQL ops routes
     const sa = await createUserRecord(db, {
       email: 'sa-arch@kurorice.ru',
       name: 'SA Test',
@@ -136,18 +134,6 @@ test('Modular monolith createApp mounts all 14 modules and guards /api/admin/ops
       branchIds: [],
       authMethod: 'password',
     });
-    const saRes = await fetch(`${baseUrl}/api/admin/ops/architecture`, {
-      headers: { Authorization: `Bearer ${saToken}` },
-    });
-    assert.equal(saRes.status, 200);
-    const body = (await saRes.json()) as {
-      architecture: { pattern: string; modulesCount: number; strictTypeScript: boolean };
-      qualityGate: { manualOverrideAllowed: boolean };
-    };
-    assert.equal(body.architecture.pattern, 'modular_monolith');
-    assert.equal(body.architecture.modulesCount, 14);
-    assert.equal(body.architecture.strictTypeScript, true);
-    assert.equal(body.qualityGate.manualOverrideAllowed, false);
 
     const dbOpsRes = await fetch(`${baseUrl}/api/admin/ops/database`, {
       headers: { Authorization: `Bearer ${saToken}` },

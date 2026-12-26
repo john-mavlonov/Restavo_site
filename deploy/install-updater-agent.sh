@@ -104,11 +104,22 @@ systemctl daemon-reload
 systemctl enable --now restavo-updater.service
 systemctl restart restavo-updater.service
 
+# 4.5. Allow Docker bridge subnets to reach host updater agent port (never exposed publicly)
+if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
+  ufw allow from 172.16.0.0/12 to any port "${AGENT_PORT}" proto tcp comment "RESTAVO Docker -> Updater Agent" >/dev/null 2>&1 || true
+  ufw allow from 10.0.0.0/8 to any port "${AGENT_PORT}" proto tcp comment "RESTAVO Docker -> Updater Agent" >/dev/null 2>&1 || true
+fi
+
 # 5. Recreate app container so it picks up UPDATER_WEBHOOK_URL & host.docker.internal
 cd "${INSTALL_DIR}"
 docker compose up -d --no-deps --force-recreate app
 
 echo ""
 echo "[OK] Агент обновлений в 1 клик установлен и запущен!"
-echo "     Статус: systemctl status restavo-updater --no-pager"
-echo "     Теперь в Супер-админке → «Обновления» кнопки «Установить» и «Откатиться» работают в 1 клик."
+echo "     Статус сервиса: $(systemctl is-active restavo-updater || echo unknown)"
+if docker exec restavo_app wget -qO- "http://host.docker.internal:${AGENT_PORT}/health" >/dev/null 2>&1; then
+  echo "     Связь restavo_app -> updater-agent: OK"
+else
+  echo "     [WARN] Контейнер restavo_app не достучался до порта ${AGENT_PORT} — проверьте файрвол."
+fi
+echo "     Теперь в Супер-админке → «Обновления» кнопки «Обновить», «Установить» и «Откатиться» работают в 1 клик."

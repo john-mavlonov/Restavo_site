@@ -73,7 +73,6 @@ import {
   updateModifierGroup,
 } from '../../core/modifierManagerEngine.ts';
 import { recordSecurityAnomaly } from '../../core/defenseInDepth.ts';
-import { assertEntitlementLimit } from '../../core/licensing.ts';
 import { canAccessBranch, hasEffectivePermission } from '../../core/rbac.ts';
 import { sanitizeString } from '../../core/sanitize.ts';
 import {
@@ -351,22 +350,6 @@ export function registerCatalogRoutes(app: Express): void {
           });
           await replaceProducts(db, merged);
         } else {
-          const productLimit = await assertEntitlementLimit(db, 'products', products.length);
-          if (!productLimit.allowed) {
-            sendApiError(req, res, {
-              status: 402,
-              code: productLimit.code,
-              category: 'business',
-              message: productLimit.message,
-              context: {
-                resource: productLimit.resource,
-                limit: productLimit.limit,
-                currentCount: productLimit.currentCount,
-                requestedCount: productLimit.requestedCount,
-              },
-            });
-            return;
-          }
           await replaceProducts(db, products);
         }
       sseHub.broadcastEvent('catalog:updated', { scope: 'products', ts: Date.now() });

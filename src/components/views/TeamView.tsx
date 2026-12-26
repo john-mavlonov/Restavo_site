@@ -4,6 +4,7 @@ import { usePlatform } from '../../context/PlatformContext';
 import type {
   MfaEnrollmentStartResponse,
   MfaStatusView,
+  RbacCatalogPayload,
   SecurityPolicyConfig,
   StaffInvitationView,
   StaffSessionView,
@@ -55,7 +56,8 @@ export function TeamView() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [newRole, setNewRole] = useState<UserRole>('BRANCH_MANAGER');
+  const [selectedRbacRoleId, setSelectedRbacRoleId] = useState<string>('role_branch_manager');
+  const [rbacCatalog, setRbacCatalog] = useState<RbacCatalogPayload | null>(null);
   const [assignedBranches, setAssignedBranches] = useState<string[]>([branches[0]?.id ?? 'br-nevsky']);
   const [inviteTtlHours, setInviteTtlHours] = useState(48);
   const [accessExpiryDate, setAccessExpiryDate] = useState('');
@@ -92,8 +94,12 @@ export function TeamView() {
   const loadInvitations = useCallback(async () => {
     if (!canManageSecurity) return;
     try {
-      const res = await apiV1.listStaffInvitations();
-      setInvitations(res.invitations);
+      const [invRes, rbacRes] = await Promise.all([
+        apiV1.listStaffInvitations(),
+        apiV1.getRbacCatalog().catch(() => null),
+      ]);
+      setInvitations(invRes.invitations);
+      if (rbacRes) setRbacCatalog(rbacRes);
     } catch {
       // ignore if restricted
     }
@@ -137,35 +143,66 @@ export function TeamView() {
     if (activeTab === 'mfa') void loadMfaStatus();
   }, [activeTab, loadInvitations, loadPolicy, loadSessions, loadMfaStatus]);
 
+  const resolveBaseUserRole = (roleId: string): UserRole => {
+    if (roleId === 'role_super_admin' || roleId === 'SUPER_ADMIN') return 'SUPER_ADMIN';
+    if (roleId === 'role_owner' || roleId === 'OWNER') return 'OWNER';
+    return 'BRANCH_MANAGER';
+  };
+
+  const selectedRoleDef = rbacCatalog?.roles.find((r) => r.id === selectedRbacRoleId) ?? null;
+  const selectedIsBranchScoped = selectedRoleDef
+    ? selectedRoleDef.branchScoped
+    : resolveBaseUserRole(selectedRbacRoleId) === 'BRANCH_MANAGER';
+
   const handleCreateOrInvite = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setGeneratedInviteToken(null);
     setSubmitting(true);
     try {
-      const branchIds =
-        newRole === 'BRANCH_MANAGER'
-          ? assignedBranches.length > 0
-            ? assignedBranches
-            : [branches[0]?.id ?? 'br-nevsky']
-          : [];
+      const baseRole = resolveBaseUserRole(selectedRbacRoleId);
+      const branchIds = selectedIsBranchScoped
+        ? assignedBranches.length > 0
+          ? assignedBranches
+          : [branches[0]?.id ?? 'br-nevsky']
+        : [];
       const accessExpiresAt = accessExpiryDate
         ? new Date(`${accessExpiryDate}T23:59:59Z`).toISOString()
         : null;
 
       if (createMode === 'direct') {
-        await createTeamUser({
-          name: name.trim(),
-          email: email.trim(),
-          password,
-          role: newRole,
-          branchIds,
+        const res = await apiRequest<{ member?: TeamMember; team: TeamMember[] }>('/api/admin/team/users', {
+          method: 'POST',
+          auth: true,
+          body: JSON.stringify({
+            name: name.trim(),
+            email: email.trim(),
+            password,
+            role: baseRole,
+            branchIds,
+          }),
         });
+        setTeam(res.team);
+        const createdId =
+          res.member?.id ??
+          res.team.find((m) => m.email.toLowerCase() === email.trim().toLowerCase())?.id;
+        if (createdId && selectedRoleDef) {
+          try {
+            const assignRes = await apiV1.assignUserRbacRoles(createdId, [selectedRoleDef.id]);
+            setRbacCatalog(assignRes.catalog);
+          } catch {
+            // Keep base role if custom RBAC assignment fails
+          }
+        }
+        notifySuccess(
+          'Сотрудник создан',
+          `${name.trim()} (${selectedRoleDef?.name ?? baseRole}) теперь может войти в админ-панель`,
+        );
       } else {
         const res = await apiV1.createStaffInvitation({
           name: name.trim(),
           email: email.trim(),
-          role: newRole,
+          role: baseRole,
           branchIds,
           ttlHours: inviteTtlHours,
           accessExpiresAt,
@@ -544,22 +581,33 @@ export function TeamView() {
                 Роль
               </label>
               <ThemedSelect
-                value={newRole}
+                value={selectedRbacRoleId}
                 onChange={(val) => {
-                  if (val) setNewRole(val as UserRole);
+                  if (val) setSelectedRbacRoleId(val);
                 }}
-                data={[
-                  { value: 'BRANCH_MANAGER', label: 'Менеджер филиала' },
-                  { value: 'OWNER', label: 'Владелец сети' },
-                  ...(effectiveRole === 'SUPER_ADMIN'
-                    ? [{ value: 'SUPER_ADMIN', label: 'Супер-админ' }]
-                    : []),
-                ]}
+                data={
+                  rbacCatalog && rbacCatalog.roles.length > 0
+                    ? rbacCatalog.roles
+                        .filter((r) => effectiveRole === 'SUPER_ADMIN' || r.id !== 'role_super_admin')
+                        .map((r) => ({
+                          value: r.id,
+                          label: `${r.name}${r.isSystem ? '' : ' (кастомная)'}`,
+                        }))
+                    : [
+                        { value: 'role_branch_manager', label: 'Менеджер филиала' },
+                        { value: 'role_kitchen_kds', label: 'Повар кухни (KDS)' },
+                        { value: 'role_courier', label: 'Курьер доставки' },
+                        { value: 'role_owner', label: 'Владелец сети' },
+                        ...(effectiveRole === 'SUPER_ADMIN'
+                          ? [{ value: 'role_super_admin', label: 'Суперадмин платформы' }]
+                          : []),
+                      ]
+                }
                 allowDeselect={false}
               />
             </div>
 
-            {newRole === 'BRANCH_MANAGER' && (
+            {selectedIsBranchScoped && (
               <div className="space-y-1.5">
                 <div className="text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
                   Доступные филиалы
@@ -660,11 +708,16 @@ export function TeamView() {
                       </div>
                       <div className="text-xs" style={{ color: 'var(--restavo-muted)' }}>
                         {member.email} ·{' '}
-                        {member.role === 'OWNER'
-                          ? 'Владелец'
-                          : member.role === 'SUPER_ADMIN'
-                            ? 'Супер-админ'
-                            : 'Менеджер филиала'}
+                        {(() => {
+                          const userRbac = rbacCatalog?.users.find((u) => u.userId === member.id);
+                          const roleNames = userRbac?.effectiveRoleNames ?? [];
+                          if (roleNames.length > 0) return roleNames.join(', ');
+                          return member.role === 'OWNER'
+                            ? 'Владелец сети'
+                            : member.role === 'SUPER_ADMIN'
+                              ? 'Суперадмин платформы'
+                              : 'Менеджер филиала';
+                        })()}
                       </div>
                       <div className="mt-1 text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                         Доступ:{' '}

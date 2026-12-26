@@ -80,10 +80,6 @@ export const DOMAIN_TABLE_NAMES = [
   'rbac_approval_requests',
   'security_anomaly_events',
   'webhook_replay_guard',
-  'instance_identity',
-  'sso_trusted_keys',
-  'license_leases',
-  'license_mode_history',
   'checkout_quotes',
   'checkout_holds',
   'order_revisions',
@@ -2208,6 +2204,17 @@ export const PG_MIGRATIONS: PgMigrationDefinition[] = [
           updated_at = NOW()
       WHERE key = 'system_updater_config'
         AND value_json LIKE '%https://github.com/john-mavlonov/restavo"%';
+    `,
+  },
+  {
+    version: '038',
+    name: 'remove_saas_license_sso',
+    sql: `
+      DROP TABLE IF EXISTS license_mode_history CASCADE;
+      DROP TABLE IF EXISTS license_leases CASCADE;
+      DROP TABLE IF EXISTS sso_trusted_keys CASCADE;
+      DROP TABLE IF EXISTS instance_identity CASCADE;
+      DELETE FROM app_settings WHERE key = 'license_state';
     `,
   },
 ];

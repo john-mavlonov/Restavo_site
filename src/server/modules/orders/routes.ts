@@ -50,7 +50,6 @@ import { recordSecurityAnomaly } from '../../core/defenseInDepth.ts';
 import { executeIdempotent, extractIdempotencyKey } from '../../core/idempotency.ts';
 import { dispatchOutgoingWebhookEvent } from '../../core/integrationsEngine.ts';
 import { enqueueJob } from '../../core/jobQueue.ts';
-import { assertNewOrderAllowedByLicense, getInstanceId } from '../../core/licensing.ts';
 import {
   checkPreorderSlotCapacity,
   computeBranchKitchenLoads,
@@ -265,20 +264,6 @@ async function evaluateCheckoutQuote(
     quoteIdOverride?: string;
   } = {},
 ): Promise<EvaluatedQuoteSuccess | PublicOrderFailure> {
-  // ARC-165: Server-side license mode enforcement on new order intake
-  if (!input.isTest) {
-    const licenseGuard = await assertNewOrderAllowedByLicense(db);
-    if (!licenseGuard.allowed) {
-      return {
-        ok: false,
-        status: 402,
-        code: licenseGuard.code,
-        category: 'business',
-        message: licenseGuard.message,
-      };
-    }
-  }
-
   const policy = await loadCheckoutPolicy(db);
   const branchId = input.branchId ?? '';
   const fulfillment: FulfillmentType = input.fulfillment;
@@ -1593,14 +1578,10 @@ export function registerOrdersRoutes(app: Express): void {
     });
 
     try {
-      const [stats, instanceUid] = await Promise.all([
-        getOutboxStats(db),
-        getInstanceId(db),
-      ]);
+      const stats = await getOutboxStats(db);
       res.write(
         formatSseFrame('connected', {
           status: 'live',
-          instanceUid,
           role: principal.role,
           branchScoped: access.branchScoped,
           latestSeq: stats.latestSeq,

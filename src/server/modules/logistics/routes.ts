@@ -22,7 +22,6 @@ import {
   UnassignCourierSchema,
 } from '../../core/contracts.ts';
 import { recordSecurityAnomaly } from '../../core/defenseInDepth.ts';
-import { assertEntitlementLimit } from '../../core/licensing.ts';
 import {
   assignCourierToOrder,
   computeBranchKitchenLoads,
@@ -242,24 +241,6 @@ export function registerLogisticsRoutes(app: Express): void {
         if (!parsed.ok) return;
 
         const db = await getDb();
-        const existing = await listBranches(db);
-        const branchLimit = await assertEntitlementLimit(db, 'branches', existing.length + 1);
-        if (!branchLimit.allowed) {
-          sendApiError(req, res, {
-            status: 402,
-            code: branchLimit.code,
-            category: 'business',
-            message: branchLimit.message,
-            context: {
-              resource: branchLimit.resource,
-              limit: branchLimit.limit,
-              currentCount: branchLimit.currentCount,
-              requestedCount: branchLimit.requestedCount,
-            },
-          });
-          return;
-        }
-
         const outcome = await createBranchServer(db, {
           ...parsed.data,
           lat: parsed.data.lat ?? undefined,
@@ -581,22 +562,6 @@ export function registerLogisticsRoutes(app: Express): void {
             });
             return;
           }
-        }
-        const branchLimit = await assertEntitlementLimit(db, 'branches', branches.length);
-        if (!branchLimit.allowed) {
-          sendApiError(req, res, {
-            status: 402,
-            code: branchLimit.code,
-            category: 'business',
-            message: branchLimit.message,
-            context: {
-              resource: branchLimit.resource,
-              limit: branchLimit.limit,
-              currentCount: branchLimit.currentCount,
-              requestedCount: branchLimit.requestedCount,
-            },
-          });
-          return;
         }
         await replaceBranches(db, branches);
         sseHub.broadcastEvent('branches:updated', { count: branches.length, ts: Date.now() });

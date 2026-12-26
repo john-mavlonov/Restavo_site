@@ -15,11 +15,6 @@ import {
   verifySessionToken,
 } from './auth.ts';
 import {
-  ensureInstanceIdentity,
-  registerSsoTrustedKey,
-  verifyCentralEd25519SsoToken,
-} from './core/licensing.ts';
-import {
   adjustCustomerBonusAdmin,
   countSuperAdmins,
   createLogicalPostgresBackup,
@@ -276,42 +271,6 @@ test('PostgreSQL db seeds Kuro & Rice idempotently, isolates BRANCH_MANAGER, and
     assert.ok(mgrBootstrap.orders.every((o) => o.branchId === 'br-nevsky'));
     assert.equal(mgrBootstrap.saSecrets, null);
     assert.ok((await listOrders(db)).some((o) => o.id === created.id));
-
-    // Verify Central Ed25519 SSO verification (no local private key) and persistent jti anti-replay
-    const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
-    const pubPem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
-    const identity = await ensureInstanceIdentity(db);
-    await registerSsoTrustedKey(db, {
-      kid: 'test-central-key-1',
-      issuer: 'restavo-central',
-      publicKeyPem: pubPem,
-      label: 'Test Central Key',
-    });
-    const payloadB64 = Buffer.from(
-      JSON.stringify({
-        kid: 'test-central-key-1',
-        iss: 'restavo-central',
-        aud: 'restavo-instance',
-        instanceId: identity.instanceId,
-        purpose: 'superadmin_sso',
-        actorEmail: 'support@restavo.ru',
-        actorName: 'Алексей Орлов',
-        reason: 'INC-100: проверка SSO',
-        role: 'SUPER_ADMIN',
-        jti: crypto.randomUUID(),
-        iat: Math.floor(Date.now() / 1000),
-        exp: Math.floor(Date.now() / 1000) + 60,
-      }),
-    ).toString('base64url');
-    const sigB64 = crypto.sign(null, Buffer.from(payloadB64), privateKey).toString('base64url');
-    const ssoToken = `${payloadB64}.${sigB64}`;
-    const firstVerify = await verifyCentralEd25519SsoToken(db, ssoToken);
-    assert.equal(firstVerify.ok, true);
-    const replayVerify = await verifyCentralEd25519SsoToken(db, ssoToken);
-    assert.equal(replayVerify.ok, false);
-    if (!replayVerify.ok) {
-      assert.equal(replayVerify.status, 409);
-    }
 
     // Verify single-use SSE ticket
     const ticket = issueSseTicket({
