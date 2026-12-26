@@ -24,6 +24,7 @@ import type { NavSectionId, UserRole } from '../../types/domain';
 import { filterOrdersForRole, getAccessibleBranchesForRole } from '../../utils/commerceEngine';
 import { ThemedSelect } from '../ui/ThemedSelect';
 import { NotificationsPopoverButton } from './NotificationsPopoverButton';
+import { ACTIVE_UPDATE_EVENT, readActiveUpdate } from '../../utils/activeUpdateState';
 
 interface SubTabDef {
   id: NavSectionId;
@@ -97,6 +98,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [activeUpdateTag, setActiveUpdateTag] = useState<string | null>(() => readActiveUpdate()?.targetTag ?? null);
+
+  React.useEffect(() => {
+    const sync = () => setActiveUpdateTag(readActiveUpdate()?.targetTag ?? null);
+    window.addEventListener(ACTIVE_UPDATE_EVENT, sync);
+    return () => window.removeEventListener(ACTIVE_UPDATE_EVENT, sync);
+  }, []);
 
   const accessibleBranches = useMemo(
     () => getAccessibleBranchesForRole(branches, effectiveRole, currentManagerBranchIds),
@@ -700,6 +708,31 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   ⌘K
                 </kbd>
               </button>
+
+              {effectiveRole === 'SUPER_ADMIN' && activeUpdateTag && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      window.sessionStorage.setItem('restavo_tab_v1:sa_tab', 'updates');
+                    } catch {
+                      // ignore
+                    }
+                    setActiveSection('superadmin');
+                  }}
+                  className="inline-flex h-9 items-center gap-2 rounded-xl px-3 text-xs font-semibold transition-opacity hover:opacity-90"
+                  style={{
+                    backgroundColor: 'var(--restavo-accent-soft)',
+                    border: '1px solid var(--restavo-accent)',
+                    color: 'var(--restavo-accent)',
+                  }}
+                  title="Вернуться к живому логу обновления"
+                >
+                  <span className="h-2 w-2 animate-pulse rounded-full" style={{ backgroundColor: 'var(--restavo-accent)' }} />
+                  <span className="hidden sm:inline">Обновление {activeUpdateTag}…</span>
+                  <span className="sm:hidden">{activeUpdateTag}…</span>
+                </button>
+              )}
 
               <NotificationsPopoverButton onNavigateSection={setActiveSection} />
 

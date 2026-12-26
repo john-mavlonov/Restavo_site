@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Switch } from '@mantine/core';
 import { apiV1 } from '../../api/client';
 import { useUnsavedChangesContext } from '../../context/UnsavedChangesContext';
+import { clearActiveUpdate, readActiveUpdate, writeActiveUpdate } from '../../utils/activeUpdateState';
 import {
   CalendarIcon,
   CheckCircleIcon,
@@ -116,10 +117,25 @@ export function UpdatesPanel({
   const [githubToken, setGithubToken] = useState('');
   const [manualCmd, setManualCmd] = useState('');
   const [copiedCmd, setCopiedCmd] = useState(false);
-  const [progress, setProgress] = useState<UpdateProgressData | null>(null);
-  const [polling, setPolling] = useState(false);
+  const initialActive = useMemo(() => readActiveUpdate(), []);
+  const [progress, setProgress] = useState<UpdateProgressData | null>(() =>
+    initialActive
+      ? {
+          webhookEnabled: true,
+          agentReachable: true,
+          status: 'running',
+          action: 'update',
+          targetTag: initialActive.targetTag,
+          startedAt: new Date(initialActive.startedAt).toISOString(),
+          finishedAt: '',
+          exitCode: null,
+          logLines: ['Восстанавливаем подключение к живому логу обновления…'],
+        }
+      : null,
+  );
+  const [polling, setPolling] = useState<boolean>(() => Boolean(initialActive));
   const [reconnecting, setReconnecting] = useState(false);
-  const [applyingTag, setApplyingTag] = useState<string | null>(null);
+  const [applyingTag, setApplyingTag] = useState<string | null>(() => initialActive?.targetTag ?? null);
   const [reloadCountdown, setReloadCountdown] = useState<number | null>(null);
   const consoleRef = useRef<HTMLPreElement | null>(null);
   const { allowNextUnload } = useUnsavedChangesContext();
@@ -135,29 +151,54 @@ export function UpdatesPanel({
   };
 
   useEffect(() => {
+    let latestCurrentVersion = '';
     apiV1
       .getUpdateStatus()
       .then((res) => {
+        latestCurrentVersion = res.currentVersion;
         syncFromResponse(res);
-        if (res.webhookEnabled) {
-          apiV1
-            .getUpdateProgress()
-            .then((prog) => {
-              if (prog.status === 'running') {
-                setProgress(prog);
-                setApplyingTag(prog.targetTag || 'update');
-                setPolling(true);
-              } else if (prog.status === 'failed') {
-                setProgress(prog);
-              } else if (prog.status === 'success' && prog.targetTag && prog.targetTag !== res.currentVersion) {
-                setProgress(prog);
-              }
-            })
-            .catch(() => null);
+      })
+      .catch(() => {
+        // Container may be restarting during update; progress poll handles reconnection
+      });
+
+    // Always probe live update progress independently of getUpdateStatus()
+    apiV1
+      .getUpdateProgress()
+      .then((prog) => {
+        if (prog.status === 'running') {
+          setProgress(prog);
+          const tag = prog.targetTag || 'update';
+          setApplyingTag(tag);
+          writeActiveUpdate(tag);
+          setPolling(true);
+        } else if (prog.status === 'failed') {
+          clearActiveUpdate();
+          setPolling(false);
+          setApplyingTag(null);
+          setProgress(prog);
+        } else if (prog.status === 'success') {
+          clearActiveUpdate();
+          setPolling(false);
+          setApplyingTag(null);
+          if (prog.targetTag && (!latestCurrentVersion || prog.targetTag !== latestCurrentVersion)) {
+            setProgress(prog);
+          } else {
+            setProgress(null);
+          }
+        } else if (prog.status === 'idle') {
+          const stored = readActiveUpdate();
+          // Keep polling for up to 15s right after start in case agent hasn't written state yet
+          if (stored && Date.now() - stored.startedAt > 15_000) {
+            clearActiveUpdate();
+            setPolling(false);
+            setApplyingTag(null);
+            setProgress(null);
+          }
         }
       })
       .catch(() => {
-        // Ignore initial load error; user can click check manually
+        // If sessionStorage has an active update, polling stays active and shows reconnecting
       });
   }, []);
 
@@ -179,6 +220,7 @@ export function UpdatesPanel({
         setReconnecting(false);
         setProgress(prog);
         if (prog.status === 'success') {
+          clearActiveUpdate();
           setPolling(false);
           setApplyingTag(null);
           setReloadCountdown(2);
@@ -189,9 +231,18 @@ export function UpdatesPanel({
             'success',
           );
         } else if (prog.status === 'failed') {
+          clearActiveUpdate();
           setPolling(false);
           setApplyingTag(null);
           onNotify?.('Ошибка обновления', 'Выполнен автооткат на предыдущую версию. См. лог ниже.', 'error');
+        } else if (prog.status === 'idle') {
+          const stored = readActiveUpdate();
+          if (!stored || Date.now() - stored.startedAt > 15_000) {
+            clearActiveUpdate();
+            setPolling(false);
+            setApplyingTag(null);
+            setProgress(null);
+          }
         }
       } catch {
         // Container app restarts for 2-5 sec during update — keep polling gracefully
@@ -291,6 +342,7 @@ export function UpdatesPanel({
       const res = await apiV1.applyUpdate(tag, action);
       setManualCmd(res.command);
       if (res.triggered) {
+        writeActiveUpdate(tag);
         setProgress({
           webhookEnabled: true,
           agentReachable: true,
@@ -304,6 +356,7 @@ export function UpdatesPanel({
         });
         setPolling(true);
       } else {
+        clearActiveUpdate();
         setApplyingTag(null);
       }
       onNotify?.(
