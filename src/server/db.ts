@@ -211,8 +211,31 @@ async function seedInitialReviewsIfEmpty(db: PgDatabase): Promise<void> {
 }
 
 async function seedIfEmpty(db: PgDatabase): Promise<void> {
-  const row = await db.queryOne<{ cnt: string | number }>('SELECT COUNT(*) AS cnt FROM branches');
-  if (Number(row?.cnt ?? 0) > 0) return;
+  // Never re-seed an already initialized instance (protects products, categories, orders, settings)
+  const seededFlag = await getAppSetting<boolean>(db, 'bootstrap_seeded_v1', false);
+  if (seededFlag) return;
+
+  const counts = await db.queryOne<{
+    branches_cnt: string | number;
+    categories_cnt: string | number;
+    products_cnt: string | number;
+    orders_cnt: string | number;
+  }>(`
+    SELECT
+      (SELECT COUNT(*) FROM branches) AS branches_cnt,
+      (SELECT COUNT(*) FROM categories) AS categories_cnt,
+      (SELECT COUNT(*) FROM products) AS products_cnt,
+      (SELECT COUNT(*) FROM orders) AS orders_cnt
+  `);
+  const existingTotal =
+    Number(counts?.branches_cnt ?? 0) +
+    Number(counts?.categories_cnt ?? 0) +
+    Number(counts?.products_cnt ?? 0) +
+    Number(counts?.orders_cnt ?? 0);
+  if (existingTotal > 0) {
+    await setAppSetting(db, 'bootstrap_seeded_v1', true);
+    return;
+  }
 
   const nowIso = new Date().toISOString();
   await db.transaction(async (tx) => {
@@ -276,6 +299,7 @@ async function seedIfEmpty(db: PgDatabase): Promise<void> {
     }
 
     await setAppSettingExec(tx, 'brand_settings', INITIAL_BRAND_SETTINGS);
+    await setAppSettingExec(tx, 'bootstrap_seeded_v1', true);
     await setAppSettingExec(tx, 'storefront_config', INITIAL_STOREFRONT_CONFIG);
     await setAppSettingExec(tx, 'bonus_program', INITIAL_BONUS_PROGRAM);
     await setAppSettingExec(tx, 'rfm_thresholds', INITIAL_RFM_THRESHOLDS);

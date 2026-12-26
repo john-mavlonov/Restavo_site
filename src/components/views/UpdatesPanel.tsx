@@ -39,6 +39,18 @@ export interface UpdateStatusData {
   releases: ReleaseItem[];
 }
 
+export interface UpdateProgressData {
+  webhookEnabled: boolean;
+  agentReachable: boolean;
+  status: 'idle' | 'running' | 'success' | 'failed';
+  action: string;
+  targetTag: string;
+  startedAt: string;
+  finishedAt: string;
+  exitCode: number | null;
+  logLines: string[];
+}
+
 function formatDateRu(iso: string): string {
   if (!iso) return '';
   const d = new Date(iso);
@@ -84,6 +96,9 @@ export function UpdatesPanel({
   const [githubToken, setGithubToken] = useState('');
   const [manualCmd, setManualCmd] = useState('');
   const [copiedCmd, setCopiedCmd] = useState(false);
+  const [progress, setProgress] = useState<UpdateProgressData | null>(null);
+  const [polling, setPolling] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
 
   const syncFromResponse = (res: UpdateStatusData) => {
     setData(res);
@@ -96,11 +111,57 @@ export function UpdatesPanel({
   useEffect(() => {
     apiV1
       .getUpdateStatus()
-      .then(syncFromResponse)
+      .then((res) => {
+        syncFromResponse(res);
+        if (res.webhookEnabled) {
+          apiV1
+            .getUpdateProgress()
+            .then((prog) => {
+              setProgress(prog);
+              if (prog.status === 'running') setPolling(true);
+            })
+            .catch(() => null);
+        }
+      })
       .catch(() => {
         // Ignore initial load error; user can click check manually
       });
   }, []);
+
+  useEffect(() => {
+    if (!polling) return;
+    let active = true;
+    const poll = async () => {
+      try {
+        const prog = await apiV1.getUpdateProgress();
+        if (!active) return;
+        setReconnecting(false);
+        setProgress(prog);
+        if (prog.status === 'success') {
+          setPolling(false);
+          apiV1.getUpdateStatus().then(syncFromResponse).catch(() => null);
+          onNotify?.(
+            `Обновление ${prog.targetTag} завершено`,
+            'Товары, категории и заказы сохранены. Обновите страницу.',
+            'success',
+          );
+        } else if (prog.status === 'failed') {
+          setPolling(false);
+          onNotify?.('Ошибка обновления', 'Выполнен автооткат на предыдущую версию. См. лог ниже.', 'error');
+        }
+      } catch {
+        // Container app restarts for 2-5 sec during update — keep polling gracefully
+        if (active) setReconnecting(true);
+      }
+    };
+    const timer = window.setInterval(() => {
+      void poll();
+    }, 2000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [polling]);
 
   const handleCheckNow = async () => {
     setChecking(true);
@@ -164,8 +225,22 @@ export function UpdatesPanel({
     try {
       const res = await apiV1.applyUpdate(tag, action);
       setManualCmd(res.command);
+      if (res.triggered) {
+        setProgress({
+          webhookEnabled: true,
+          agentReachable: true,
+          status: 'running',
+          action,
+          targetTag: tag,
+          startedAt: new Date().toISOString(),
+          finishedAt: '',
+          exitCode: null,
+          logLines: [`Запуск ${action} → ${tag} (создаётся автобэкап БД, товары и категории не затрагиваются)…`],
+        });
+        setPolling(true);
+      }
       onNotify?.(
-        res.triggered ? 'Обновление запущено' : 'Команда готова',
+        res.triggered ? 'Обновление запущено в 1 клик' : 'Команда готова',
         res.message,
         res.triggered ? 'success' : 'info',
       );
@@ -424,6 +499,99 @@ export function UpdatesPanel({
           >
             <DangerTriangleIcon size={16} className="mt-0.5 shrink-0" style={{ color: '#D97706' }} />
             <span>{data.lastError}</span>
+          </div>
+        )}
+
+        {/* Data-safety guarantee banner */}
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-[12px]"
+          style={{
+            backgroundColor: 'rgba(16, 185, 129, 0.08)',
+            border: '1px solid rgba(16, 185, 129, 0.25)',
+            color: 'var(--restavo-heading)',
+          }}
+        >
+          <div className="flex items-center gap-2">
+            <CheckCircleIcon size={15} className="shrink-0" style={{ color: '#059669' }} />
+            <span>
+              Обновления не затрагивают товары, категории, фото и заказы — перед стартом автоматически создаётся бэкап PostgreSQL и проверяется <code className="font-mono">/api/health</code> с автооткатом.
+            </span>
+          </div>
+          {!data?.webhookEnabled && (
+            <button
+              type="button"
+              onClick={() => copyCommand('sudo bash /opt/restavo_site/deploy/install-updater-agent.sh')}
+              className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1 text-[11.5px] font-semibold"
+              style={{
+                backgroundColor: 'var(--restavo-surface)',
+                border: '1px solid var(--restavo-border)',
+                color: 'var(--restavo-accent)',
+              }}
+            >
+              Подключить 1-клик на VPS
+            </button>
+          )}
+        </div>
+
+        {/* Live 1-click update progress & terminal log */}
+        {progress && progress.status !== 'idle' && (
+          <div
+            className="space-y-2.5 rounded-xl p-4"
+            style={{
+              backgroundColor: 'var(--restavo-section)',
+              border: `1px solid ${
+                progress.status === 'success'
+                  ? 'rgba(16, 185, 129, 0.45)'
+                  : progress.status === 'failed'
+                    ? 'rgba(220, 38, 38, 0.45)'
+                    : 'var(--restavo-accent)'
+              }`,
+            }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-[13px] font-bold" style={{ color: 'var(--restavo-heading)' }}>
+                {progress.status === 'running' && (
+                  <RefreshCircleIcon size={16} className="animate-spin" style={{ color: 'var(--restavo-accent)' }} />
+                )}
+                {progress.status === 'success' && (
+                  <CheckCircleIcon size={16} style={{ color: '#059669' }} />
+                )}
+                {progress.status === 'failed' && (
+                  <DangerTriangleIcon size={16} style={{ color: '#DC2626' }} />
+                )}
+                <span>
+                  {progress.status === 'running'
+                    ? `${reconnecting ? 'Перезапуск контейнера…' : 'Выполняется'} ${progress.action} → ${progress.targetTag}`
+                    : progress.status === 'success'
+                      ? `Готово: ${progress.action} → ${progress.targetTag} выполнен успешно`
+                      : `Ошибка ${progress.action} → ${progress.targetTag} (код ${progress.exitCode ?? 'err'})`}
+                </span>
+              </div>
+              {progress.status === 'success' && (
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-semibold"
+                  style={{ backgroundColor: 'var(--restavo-accent)', color: '#FFFFFF' }}
+                >
+                  <RefreshCircleIcon size={14} />
+                  <span>Обновить страницу</span>
+                </button>
+              )}
+            </div>
+
+            {progress.logLines.length > 0 && (
+              <pre
+                className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-lg p-3 font-mono text-[11.5px] leading-relaxed"
+                style={{
+                  backgroundColor: 'var(--restavo-surface)',
+                  border: '1px solid var(--restavo-border)',
+                  color: 'var(--restavo-text)',
+                }}
+              >
+                {progress.logLines.slice(-25).join('\n')}
+              </pre>
+            )}
           </div>
         )}
 

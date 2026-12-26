@@ -753,6 +753,10 @@ const EXPORT_COLUMNS = [
   'price',
   'oldPrice',
   'weightGrams',
+  'kcal',
+  'protein',
+  'fat',
+  'carbs',
   'shortDescription',
   'ingredients',
   'inStock',
@@ -760,6 +764,37 @@ const EXPORT_COLUMNS = [
   'tags',
   'image',
 ] as const;
+
+const COLUMN_ALIASES: Record<string, string[]> = {
+  externalId: ['externalId', 'external_id', 'id', 'sku', 'артикул', 'код'],
+  name: ['name', 'title', 'название', 'блюдо', 'товар', 'наименование'],
+  categoryId: ['categoryId', 'category_id', 'category', 'categoryName', 'категория', 'раздел'],
+  price: ['price', 'цена', 'стоимость'],
+  oldPrice: ['oldPrice', 'old_price', 'старая цена', 'цена до скидки'],
+  weightGrams: ['weightGrams', 'weight_grams', 'weight', 'вес', 'вес (г)', 'граммовка'],
+  kcal: ['kcal', 'calories', 'ккал', 'калории', 'калорийность', 'энергия'],
+  protein: ['protein', 'proteins', 'белки', 'белки (г)', 'б'],
+  fat: ['fat', 'fats', 'жиры', 'жиры (г)', 'ж'],
+  carbs: ['carbs', 'carbohydrates', 'углеводы', 'углеводы (г)', 'у'],
+  shortDescription: ['shortDescription', 'short_description', 'description', 'описание'],
+  ingredients: ['ingredients', 'состав'],
+  inStock: ['inStock', 'in_stock', 'available', 'наличие', 'в наличии'],
+  badges: ['badges', 'метки', 'бейджи'],
+  tags: ['tags', 'теги'],
+  image: ['image', 'photo', 'picture', 'imageUrl', 'фото', 'изображение', 'картинка'],
+};
+
+function parseNumericCell(raw: unknown): number | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  const cleaned = String(raw)
+    .replace(/[\s\u00A0]+/g, '')
+    .replace(/(₽|руб\.?|р\.?|ккал|kcal|г\.?|гр\.?)$/i, '')
+    .replace(',', '.')
+    .trim();
+  if (!cleaned) return undefined;
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? num : undefined;
+}
 
 export async function getYmlFeedConfigView(
   db: PgQueryExecutor,
@@ -890,7 +925,13 @@ export async function exportCatalog(
   if (format === 'json') {
     const payload = {
       exportedAt: new Date().toISOString(),
-      categories: categories.map((c) => ({ id: c.id, name: c.name, slug: c.slug })),
+      categories: categories.map((c) => ({
+        id: c.id,
+        name: c.name,
+        slug: c.slug,
+        description: c.description ?? '',
+        image: c.coverImage ?? '',
+      })),
       products: products.map((p) => ({
         externalId: p.externalId || p.id,
         id: p.id,
@@ -899,6 +940,10 @@ export async function exportCatalog(
         price: p.price,
         oldPrice: p.oldPrice ?? null,
         weightGrams: p.weightGrams,
+        kcal: p.kcal ?? 0,
+        protein: p.protein ?? 0,
+        fat: p.fat ?? 0,
+        carbs: p.carbs ?? 0,
         shortDescription: p.shortDescription,
         ingredients: p.ingredients,
         inStock: p.inStock,
@@ -924,6 +969,10 @@ export async function exportCatalog(
         p.price,
         p.oldPrice ?? '',
         p.weightGrams,
+        p.kcal ?? 0,
+        p.protein ?? 0,
+        p.fat ?? 0,
+        p.carbs ?? 0,
         p.shortDescription,
         p.ingredients,
         p.inStock ? 'true' : 'false',
@@ -960,6 +1009,10 @@ export async function exportCatalog(
         price: p.price,
         oldPrice: p.oldPrice ?? '',
         weightGrams: p.weightGrams,
+        kcal: p.kcal ?? 0,
+        protein: p.protein ?? 0,
+        fat: p.fat ?? 0,
+        carbs: p.carbs ?? 0,
         shortDescription: p.shortDescription,
         ingredients: p.ingredients,
         inStock: p.inStock ? 'true' : 'false',
@@ -1001,6 +1054,10 @@ export async function exportCatalog(
         `        <categoryId>${catNum}</categoryId>`,
         `        <param name="categorySlug">${escapeXml(p.categoryId)}</param>`,
         `        <param name="weightGrams">${p.weightGrams}</param>`,
+        ...(p.kcal ? [`        <param name="kcal">${p.kcal}</param>`] : []),
+        ...(p.protein ? [`        <param name="protein">${p.protein}</param>`] : []),
+        ...(p.fat ? [`        <param name="fat">${p.fat}</param>`] : []),
+        ...(p.carbs ? [`        <param name="carbs">${p.carbs}</param>`] : []),
         ...(p.shortDescription
           ? [`        <description>${escapeXml(p.shortDescription)}</description>`]
           : []),
@@ -1047,6 +1104,14 @@ export async function exportCatalog(
   };
 }
 
+interface ImportedCategoryStub {
+  id?: string;
+  name: string;
+  slug?: string;
+  description?: string;
+  image?: string;
+}
+
 interface NormalizedImportRow {
   rowIndex: number;
   externalId: string;
@@ -1055,6 +1120,10 @@ interface NormalizedImportRow {
   price: number;
   oldPrice?: number;
   weightGrams?: number;
+  kcal?: number;
+  protein?: number;
+  fat?: number;
+  carbs?: number;
   shortDescription?: string;
   ingredients?: string;
   inStock?: boolean;
@@ -1117,16 +1186,26 @@ function parseCsvText(rawText: string): { columns: string[]; records: Record<str
   return { columns, records };
 }
 
-function parseYmlText(xml: string): { columns: string[]; records: Record<string, string>[] } {
+function parseYmlText(xml: string): {
+  columns: string[];
+  records: Record<string, string>[];
+  categories: ImportedCategoryStub[];
+} {
   const catNumToExternal = new Map<string, string>();
+  const categories: ImportedCategoryStub[] = [];
   const catRe = /<category\s+([^>]+)>([\s\S]*?)<\/category>/gi;
   let cm: RegExpExecArray | null;
   while ((cm = catRe.exec(xml)) !== null) {
     const attrs = cm[1];
+    const catName = unescapeXml((cm[2] ?? '').trim());
     const idMatch = attrs.match(/id="([^"]+)"/i);
     const extMatch = attrs.match(/externalId="([^"]+)"/i);
     if (idMatch) {
-      catNumToExternal.set(idMatch[1], unescapeXml(extMatch ? extMatch[1] : idMatch[1]));
+      const extId = unescapeXml(extMatch ? extMatch[1] : idMatch[1]);
+      catNumToExternal.set(idMatch[1], extId);
+      if (catName) {
+        categories.push({ id: extId, name: catName });
+      }
     }
   }
 
@@ -1158,6 +1237,10 @@ function parseYmlText(xml: string): { columns: string[]; records: Record<string,
       price: tagVal('price'),
       oldPrice: tagVal('oldprice'),
       weightGrams: paramVal('weightGrams') || tagVal('weight'),
+      kcal: paramVal('kcal') || paramVal('calories'),
+      protein: paramVal('protein'),
+      fat: paramVal('fat'),
+      carbs: paramVal('carbs'),
       shortDescription: tagVal('description'),
       ingredients: paramVal('ingredients'),
       inStock: availMatch ? availMatch[1] : 'true',
@@ -1167,7 +1250,7 @@ function parseYmlText(xml: string): { columns: string[]; records: Record<string,
     });
   }
 
-  return { columns: [...EXPORT_COLUMNS], records };
+  return { columns: [...EXPORT_COLUMNS], records, categories };
 }
 
 async function parseImportInput(
@@ -1175,9 +1258,14 @@ async function parseImportInput(
   content: string,
   isBase64: boolean,
   columnMapping?: Record<string, string>,
-): Promise<{ detectedColumns: string[]; rows: NormalizedImportRow[] }> {
+): Promise<{
+  detectedColumns: string[];
+  rows: NormalizedImportRow[];
+  importedCategories: ImportedCategoryStub[];
+}> {
   let detectedColumns: string[] = [];
   let rawRecords: Record<string, unknown>[] = [];
+  let importedCategories: ImportedCategoryStub[] = [];
 
   if (format === 'csv') {
     const text = isBase64 ? Buffer.from(content, 'base64').toString('utf8') : content;
@@ -1189,9 +1277,22 @@ async function parseImportInput(
     const parsed = parseYmlText(text);
     detectedColumns = parsed.columns;
     rawRecords = parsed.records;
+    importedCategories = parsed.categories;
   } else if (format === 'json') {
     const text = isBase64 ? Buffer.from(content, 'base64').toString('utf8') : content;
     const parsed = JSON.parse(text) as unknown;
+    if (parsed && typeof parsed === 'object' && Array.isArray((parsed as { categories?: unknown }).categories)) {
+      importedCategories = ((parsed as { categories: unknown[] }).categories)
+        .filter((c): c is Record<string, unknown> => Boolean(c && typeof c === 'object'))
+        .map((c) => ({
+          id: c.id ? sanitizeString(String(c.id), 80) : undefined,
+          name: sanitizeString(String(c.name ?? ''), 120),
+          slug: c.slug ? sanitizeString(String(c.slug), 80) : undefined,
+          description: c.description ? sanitizeString(String(c.description), 400) : undefined,
+          image: c.image ? sanitizeString(String(c.image), 500) : undefined,
+        }))
+        .filter((c) => Boolean(c.name));
+    }
     const arr = Array.isArray(parsed)
       ? parsed
       : parsed && typeof parsed === 'object' && Array.isArray((parsed as { products?: unknown }).products)
@@ -1238,30 +1339,32 @@ async function parseImportInput(
     const mappedCol = columnMapping?.[field];
     if (mappedCol && mappedCol in rec) return rec[mappedCol];
     if (field in rec) return rec[field];
-    // Case-insensitive fallback
-    const lower = field.toLowerCase();
+    const aliases = COLUMN_ALIASES[field] ?? [field];
+    const lowerAliases = new Set(aliases.map((a) => a.toLowerCase()));
     for (const [k, v] of Object.entries(rec)) {
-      if (k.toLowerCase() === lower) return v;
+      if (lowerAliases.has(k.trim().toLowerCase())) return v;
     }
     return undefined;
   };
 
   const validBadges = new Set<ProductBadge>(['hit', 'new', 'spicy', 'veg']);
   const rows: NormalizedImportRow[] = rawRecords.map((rec, idx) => {
-    const externalId = sanitizeString(String(pick(rec, 'externalId') ?? pick(rec, 'id') ?? ''), 120);
+    const externalId = sanitizeString(String(pick(rec, 'externalId') ?? ''), 120);
     const name = sanitizeString(String(pick(rec, 'name') ?? ''), 160);
-    const categoryId = sanitizeString(String(pick(rec, 'categoryId') ?? ''), 80);
-    const priceRaw = Number(String(pick(rec, 'price') ?? '').replace(',', '.'));
-    const oldPriceRaw = pick(rec, 'oldPrice');
-    const oldPriceNum =
-      oldPriceRaw !== undefined && String(oldPriceRaw).trim() !== ''
-        ? Number(String(oldPriceRaw).replace(',', '.'))
-        : undefined;
-    const weightRaw = pick(rec, 'weightGrams');
-    const weightNum =
-      weightRaw !== undefined && String(weightRaw).trim() !== ''
-        ? Math.max(0, Math.round(Number(String(weightRaw).replace(',', '.'))))
-        : undefined;
+    const categoryId = sanitizeString(String(pick(rec, 'categoryId') ?? ''), 120);
+    const priceNum = parseNumericCell(pick(rec, 'price'));
+    const priceRaw = priceNum ?? NaN;
+    const oldPriceNum = parseNumericCell(pick(rec, 'oldPrice'));
+    const weightParsed = parseNumericCell(pick(rec, 'weightGrams'));
+    const weightNum = weightParsed !== undefined ? Math.max(0, Math.round(weightParsed)) : undefined;
+    const kcalParsed = parseNumericCell(pick(rec, 'kcal'));
+    const kcalNum = kcalParsed !== undefined ? Math.max(0, Math.round(kcalParsed)) : undefined;
+    const proteinParsed = parseNumericCell(pick(rec, 'protein'));
+    const proteinNum = proteinParsed !== undefined ? Math.max(0, Math.round(proteinParsed * 10) / 10) : undefined;
+    const fatParsed = parseNumericCell(pick(rec, 'fat'));
+    const fatNum = fatParsed !== undefined ? Math.max(0, Math.round(fatParsed * 10) / 10) : undefined;
+    const carbsParsed = parseNumericCell(pick(rec, 'carbs'));
+    const carbsNum = carbsParsed !== undefined ? Math.max(0, Math.round(carbsParsed * 10) / 10) : undefined;
 
     const inStockRaw = pick(rec, 'inStock');
     let inStock: boolean | undefined;
@@ -1305,6 +1408,10 @@ async function parseImportInput(
           ? Math.round(oldPriceNum)
           : undefined,
       weightGrams: Number.isFinite(weightNum ?? NaN) ? weightNum : undefined,
+      kcal: kcalNum,
+      protein: proteinNum,
+      fat: fatNum,
+      carbs: carbsNum,
       shortDescription:
         pick(rec, 'shortDescription') !== undefined
           ? sanitizeString(String(pick(rec, 'shortDescription')), 400)
@@ -1322,7 +1429,89 @@ async function parseImportInput(
     };
   });
 
-  return { detectedColumns, rows };
+  return { detectedColumns, rows, importedCategories };
+}
+
+function buildCategoryResolver(
+  existingCategories: Awaited<ReturnType<typeof listCategories>>,
+  importedCategories: ImportedCategoryStub[],
+) {
+  const nextCategories = [...existingCategories];
+  const byId = new Map<string, string>();
+  const bySlug = new Map<string, string>();
+  const byName = new Map<string, string>();
+
+  const indexCategory = (c: { id: string; slug: string; name: string }) => {
+    byId.set(c.id, c.id);
+    if (c.slug) bySlug.set(c.slug.toLowerCase(), c.id);
+    if (c.name) byName.set(c.name.trim().toLowerCase(), c.id);
+  };
+  nextCategories.forEach(indexCategory);
+
+  let createdCategoriesCount = 0;
+
+  const ensureCategory = (rawRef: string, stub?: ImportedCategoryStub): string => {
+    const trimmed = rawRef.trim();
+    const lookupKey = trimmed.toLowerCase();
+    const matched =
+      byId.get(trimmed) ??
+      bySlug.get(lookupKey) ??
+      byName.get(lookupKey) ??
+      (stub?.id ? byId.get(stub.id) : undefined) ??
+      (stub?.slug ? bySlug.get(stub.slug.toLowerCase()) : undefined) ??
+      (stub?.name ? byName.get(stub.name.trim().toLowerCase()) : undefined);
+    if (matched) return matched;
+
+    const label = (stub?.name || trimmed || 'Новая категория').slice(0, 120);
+    const slug = stub?.slug || normalizeSlug(label, 'cat');
+    const newId =
+      stub?.id && !byId.has(stub.id)
+        ? stub.id
+        : !byId.has(`cat-${slug}`)
+          ? `cat-${slug}`
+          : `cat-${slug}-${crypto.randomUUID().slice(0, 4)}`;
+
+    const created = {
+      id: newId,
+      name: label,
+      slug,
+      description: stub?.description ?? '',
+      coverImage: stub?.image || undefined,
+      sortOrder: nextCategories.length + 1,
+      visible: true,
+      schedule: {
+        enabled: false,
+        days: [1, 2, 3, 4, 5, 6, 7],
+        startTime: '00:00',
+        endTime: '23:59',
+        label: '',
+      },
+      groupModifierIds: [],
+    };
+    nextCategories.push(created);
+    indexCategory(created);
+    createdCategoriesCount += 1;
+    return created.id;
+  };
+
+  // Pre-register categories explicitly listed in JSON/YML file
+  const stubById = new Map<string, ImportedCategoryStub>();
+  for (const stub of importedCategories) {
+    if (stub.id) stubById.set(stub.id, stub);
+    if (stub.name) {
+      ensureCategory(stub.id || stub.name, stub);
+    }
+  }
+
+  return {
+    nextCategories,
+    getCreatedCount: () => createdCategoriesCount,
+    resolveOrCreate(rawCategory: string, fallbackCategoryId: string): string {
+      const cleaned = rawCategory.trim();
+      if (!cleaned) return fallbackCategoryId;
+      return ensureCategory(cleaned, stubById.get(cleaned));
+    },
+  };
 }
 
 export async function previewCatalogImport(
@@ -1336,7 +1525,7 @@ export async function previewCatalogImport(
   },
 ): Promise<CatalogImportPreviewResult> {
   const [products, categories] = await Promise.all([listProducts(db), listCategories(db)]);
-  const { detectedColumns, rows } = await parseImportInput(
+  const { detectedColumns, rows, importedCategories } = await parseImportInput(
     input.format,
     input.content,
     Boolean(input.isBase64),
@@ -1349,7 +1538,7 @@ export async function previewCatalogImport(
     byExternalId.set(p.id, p);
   }
   const defaultCatId = categories[0]?.id ?? 'cat-rolls';
-  const catIds = new Set(categories.map((c) => c.id));
+  const catResolver = buildCategoryResolver(categories, importedCategories);
 
   const previewRows: CatalogImportPreviewRow[] = rows.map((r) => {
     if (r.parseError) {
@@ -1365,7 +1554,7 @@ export async function previewCatalogImport(
     }
 
     const matched = byExternalId.get(r.externalId);
-    const resolvedCat = r.categoryId && catIds.has(r.categoryId) ? r.categoryId : matched?.categoryId ?? defaultCatId;
+    const resolvedCat = catResolver.resolveOrCreate(r.categoryId, matched?.categoryId ?? defaultCatId);
 
     if (matched) {
       if (input.conflictPolicy === 'create_only') {
@@ -1420,6 +1609,7 @@ export async function previewCatalogImport(
     updateCount: previewRows.filter((r) => r.action === 'update').length,
     skipCount: previewRows.filter((r) => r.action === 'skip').length,
     errorCount: previewRows.filter((r) => r.action === 'error').length,
+    createdCategoriesCount: catResolver.getCreatedCount(),
     rows: previewRows,
   };
 }
@@ -1437,7 +1627,7 @@ export async function executeCatalogImport(
   actorName: string,
 ): Promise<{ job: CatalogImportJobRecord; preview: CatalogImportPreviewResult }> {
   const [products, categories] = await Promise.all([listProducts(db), listCategories(db)]);
-  const { detectedColumns, rows } = await parseImportInput(
+  const { detectedColumns, rows, importedCategories } = await parseImportInput(
     input.format,
     input.content,
     Boolean(input.isBase64),
@@ -1451,7 +1641,7 @@ export async function executeCatalogImport(
   const allowField = (f: CatalogImportFieldKey) => !selectedSet || selectedSet.has(f);
 
   const defaultCatId = categories[0]?.id ?? 'cat-rolls';
-  const catIds = new Set(categories.map((c) => c.id));
+  const catResolver = buildCategoryResolver(categories, importedCategories);
   const nextProducts = [...products];
   const indexByExternalId = new Map<string, number>();
   nextProducts.forEach((p, idx) => {
@@ -1497,14 +1687,15 @@ export async function executeCatalogImport(
         continue;
       }
 
-      const resolvedCat =
-        r.categoryId && catIds.has(r.categoryId) ? r.categoryId : existing.categoryId;
+      const resolvedCat = allowField('categoryId')
+        ? catResolver.resolveOrCreate(r.categoryId, existing.categoryId)
+        : existing.categoryId;
 
       const merged: Product = {
         ...existing,
         externalId: r.externalId,
         name: allowField('name') ? r.name : existing.name,
-        categoryId: allowField('categoryId') ? resolvedCat : existing.categoryId,
+        categoryId: resolvedCat,
         price: allowField('price') ? r.price : existing.price,
         oldPrice:
           allowField('oldPrice') && r.oldPrice !== undefined ? r.oldPrice : existing.oldPrice,
@@ -1512,6 +1703,10 @@ export async function executeCatalogImport(
           allowField('weightGrams') && r.weightGrams !== undefined
             ? r.weightGrams
             : existing.weightGrams,
+        kcal: allowField('kcal') && r.kcal !== undefined ? r.kcal : existing.kcal,
+        protein: allowField('protein') && r.protein !== undefined ? r.protein : existing.protein,
+        fat: allowField('fat') && r.fat !== undefined ? r.fat : existing.fat,
+        carbs: allowField('carbs') && r.carbs !== undefined ? r.carbs : existing.carbs,
         shortDescription:
           allowField('shortDescription') && r.shortDescription !== undefined
             ? r.shortDescription
@@ -1553,7 +1748,7 @@ export async function executeCatalogImport(
     }
 
     const newId = `prod-${crypto.randomUUID().slice(0, 8)}`;
-    const resolvedCat = r.categoryId && catIds.has(r.categoryId) ? r.categoryId : defaultCatId;
+    const resolvedCat = catResolver.resolveOrCreate(r.categoryId, defaultCatId);
     const created: Product = {
       id: newId,
       externalId: r.externalId,
@@ -1568,10 +1763,10 @@ export async function executeCatalogImport(
       price: r.price,
       oldPrice: r.oldPrice,
       weightGrams: r.weightGrams ?? 250,
-      kcal: 0,
-      protein: 0,
-      fat: 0,
-      carbs: 0,
+      kcal: r.kcal ?? 0,
+      protein: r.protein ?? 0,
+      fat: r.fat ?? 0,
+      carbs: r.carbs ?? 0,
       badges: r.badges ?? [],
       tags: r.tags ?? [],
       inStock: r.inStock ?? true,
@@ -1595,6 +1790,9 @@ export async function executeCatalogImport(
     });
   }
 
+  if (catResolver.getCreatedCount() > 0) {
+    await replaceCategories(db, catResolver.nextCategories);
+  }
   if (createdCount > 0 || updatedCount > 0) {
     await replaceProducts(db, nextProducts);
   }

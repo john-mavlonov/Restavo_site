@@ -4051,4 +4051,18 @@ export const apiV1 = {
       body: JSON.stringify({ tag, action }),
     });
   },
+
+  getUpdateProgress() {
+    return apiRequest<{
+      webhookEnabled: boolean;
+      agentReachable: boolean;
+      status: 'idle' | 'running' | 'success' | 'failed';
+      action: string;
+      targetTag: string;
+      startedAt: string;
+      finishedAt: string;
+      exitCode: number | null;
+      logLines: string[];
+    }>('/api/v1/admin/ops/updates/progress', { auth: true });
+  },
 };

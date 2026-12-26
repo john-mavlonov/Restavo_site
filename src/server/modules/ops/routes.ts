@@ -70,6 +70,7 @@ import { isSessionStepUpActive } from '../../core/staffSessions.ts';
 import {
   applyUpdate,
   checkUpdatesNow,
+  getUpdateProgress,
   getUpdateStatus,
   saveUpdateConfig,
 } from '../../core/updaterService.ts';
@@ -1740,6 +1741,21 @@ export function registerOpsRoutes(app: Express): void {
       } catch (err) {
         console.error('Save update config failed:', err);
         res.status(500).json({ error: 'Не удалось сохранить настройки обновлений.' });
+      }
+    },
+  );
+
+  app.get(
+    '/api/admin/ops/updates/progress',
+    requireAuth,
+    requirePermission('ops.super_admin'),
+    async (_req, res) => {
+      try {
+        const progress = await getUpdateProgress();
+        res.json(progress);
+      } catch (err) {
+        console.error('Update progress failed:', err);
+        res.status(500).json({ error: 'Не удалось получить статус агента обновлений.' });
       }
     },
   );

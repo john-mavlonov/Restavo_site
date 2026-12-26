@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { apiV1, apiRequest } from '../../api/client';
 import type {
   BonusProgramConfig,
+  CustomerAddressRecord,
   GuestOrderSummary,
   GuestProfileSnapshot,
   GuestSessionRecord,
@@ -76,6 +77,11 @@ interface HistoryLoyaltyPageProps {
   onSignOutAll?: () => void;
   onRepeatOrder: (order: GuestOrderSummary) => void;
   onSelectSavedAddress: (address: string) => void;
+  savedAddresses?: CustomerAddressRecord[];
+  selectedAddressId?: string;
+  onSelectSavedAddressRecord?: (addr: CustomerAddressRecord) => void;
+  onOpenAddAddressModal?: () => void;
+  onDeleteSavedAddress?: (addressId: string) => Promise<void> | void;
   onOpenCart: () => void;
   onApplyPromoCode?: (code: string) => void;
   initialReferralCode?: string;
@@ -127,6 +133,11 @@ export function HistoryLoyaltyPage({
   onSignOutAll,
   onRepeatOrder,
   onSelectSavedAddress,
+  savedAddresses = [],
+  selectedAddressId = '',
+  onSelectSavedAddressRecord,
+  onOpenAddAddressModal,
+  onDeleteSavedAddress,
   onOpenCart,
   onApplyPromoCode,
   initialReferralCode,
@@ -147,6 +158,8 @@ export function HistoryLoyaltyPage({
   const [bookingHistory, setBookingHistory] = useState<StoredBookingHistoryItem[]>(readBookingHistory);
   const [bookingActionCode, setBookingActionCode] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [confirmDeleteAddrId, setConfirmDeleteAddrId] = useState<string | null>(null);
+  const [deletingAddrId, setDeletingAddrId] = useState<string | null>(null);
 
   useEffect(() => {
     if (initialSection) {
@@ -390,16 +403,17 @@ export function HistoryLoyaltyPage({
 
         {/* Two tabs: История заказов / История бронирований */}
         <div
-          className="grid grid-cols-2 gap-1 rounded-2xl p-1"
+          className="grid grid-cols-2 gap-1.5 rounded-2xl p-1.5"
           style={{ backgroundColor: palette.surfaceMuted, border: `1px solid ${palette.border}` }}
         >
           <button
             type="button"
             onClick={() => setOrdersTab('orders')}
-            className="h-9 rounded-xl text-xs font-bold transition-all"
+            className="h-10 cursor-pointer rounded-xl text-xs font-bold transition-all focus:outline-none focus-visible:ring-2"
             style={{
               backgroundColor: ordersTab === 'orders' ? palette.accent : 'transparent',
               color: ordersTab === 'orders' ? palette.accentText : palette.muted,
+              boxShadow: ordersTab === 'orders' ? '0 2px 8px rgba(0, 0, 0, 0.12)' : undefined,
             }}
           >
             История заказов ({ordersList.length})
@@ -410,10 +424,11 @@ export function HistoryLoyaltyPage({
               setBookingHistory(readBookingHistory());
               setOrdersTab('bookings');
             }}
-            className="h-9 rounded-xl text-xs font-bold transition-all"
+            className="h-10 cursor-pointer rounded-xl text-xs font-bold transition-all focus:outline-none focus-visible:ring-2"
             style={{
               backgroundColor: ordersTab === 'bookings' ? palette.accent : 'transparent',
               color: ordersTab === 'bookings' ? palette.accentText : palette.muted,
+              boxShadow: ordersTab === 'bookings' ? '0 2px 8px rgba(0, 0, 0, 0.12)' : undefined,
             }}
           >
             История бронирований ({bookingHistory.length})
@@ -588,6 +603,9 @@ export function HistoryLoyaltyPage({
     if (section === 'orders') {
       return renderOrdersAndBookingsContent();
     }
+    if (section === 'addresses') {
+      return renderAddressesContent();
+    }
     if (!guestProfile) return null;
 
     if (section === 'bonuses') {
@@ -701,17 +719,193 @@ export function HistoryLoyaltyPage({
       );
     }
 
-    if (section === 'addresses' && guestToken) {
-      return (
-        <GuestAddressBookSection
-          palette={palette}
-          cardRadius={cardRadius}
-          guestToken={guestToken}
-          legacyAddresses={guestProfile.customer.savedAddresses}
-          onSelectSavedAddress={onSelectSavedAddress}
-          onOpenCart={onOpenCart}
-          onRefreshProfile={onRefreshProfile}
-        />
+  function renderAddressesContent() {
+    return (
+      <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold sm:text-lg" style={{ color: palette.heading }}>
+                Мои адреса
+              </h2>
+              <p className="text-xs" style={{ color: palette.muted }}>
+                Выбранный адрес автоматически подставляется при оформлении доставки
+              </p>
+            </div>
+            {onOpenAddAddressModal && (
+              <button
+                type="button"
+                onClick={onOpenAddAddressModal}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 text-xs font-bold shadow-xs transition-opacity hover:opacity-90"
+                style={{ backgroundColor: palette.accent, color: palette.accentText }}
+              >
+                <span>+ Добавить адрес</span>
+              </button>
+            )}
+          </div>
+
+          {savedAddresses.length === 0 ? (
+            <div
+              className="space-y-3 p-8 text-center"
+              style={{
+                backgroundColor: palette.surface,
+                border: `1px solid ${palette.border}`,
+                borderRadius: `${cardRadius}px`,
+              }}
+            >
+              <div
+                className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl"
+                style={{ backgroundColor: palette.accentSoft, color: palette.accent }}
+              >
+                <MapPointWaveIcon size={24} />
+              </div>
+              <div className="text-sm font-bold" style={{ color: palette.heading }}>
+                Сохранённых адресов пока нет
+              </div>
+              <p className="mx-auto max-w-sm text-xs leading-relaxed" style={{ color: palette.muted }}>
+                Добавьте дом или офис один раз — и при заказе мы сразу определим ближайшую кухню и точное время доставки.
+              </p>
+              {onOpenAddAddressModal && (
+                <button
+                  type="button"
+                  onClick={onOpenAddAddressModal}
+                  className="inline-flex h-10 cursor-pointer items-center justify-center rounded-full px-5 text-xs font-bold"
+                  style={{ backgroundColor: palette.accent, color: palette.accentText }}
+                >
+                  Добавить первый адрес
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {savedAddresses.map((addr) => {
+                const isSelected =
+                  selectedAddressId ? addr.id === selectedAddressId : Boolean(addr.isDefault);
+                const details = [
+                  addr.entrance ? `под. ${addr.entrance}` : '',
+                  addr.apartment ? `кв. ${addr.apartment}` : '',
+                  addr.floor ? `эт. ${addr.floor}` : '',
+                  addr.intercom ? `дом. ${addr.intercom}` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
+                const confirming = confirmDeleteAddrId === addr.id;
+                const deleting = deletingAddrId === addr.id;
+                return (
+                  <div
+                    key={addr.id}
+                    className="flex flex-col gap-3 p-4 transition-colors sm:flex-row sm:items-center sm:justify-between"
+                    style={{
+                      backgroundColor: palette.surface,
+                      border: `1px solid ${isSelected ? palette.accent : palette.border}`,
+                      borderRadius: `${cardRadius}px`,
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onSelectSavedAddressRecord?.(addr)}
+                      className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 text-left focus:outline-none"
+                    >
+                      <span
+                        className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                        style={{
+                          backgroundColor: isSelected ? palette.accent : palette.accentSoft,
+                          color: isSelected ? palette.accentText : palette.accent,
+                        }}
+                      >
+                        <MapPointWaveIcon size={18} />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[13.5px] font-bold" style={{ color: palette.heading }}>
+                            {addr.address}
+                          </span>
+                          {isSelected && (
+                            <span
+                              className="rounded-full px-2 py-0.5 text-[10.5px] font-bold"
+                              style={{ backgroundColor: palette.accentSoft, color: palette.accent }}
+                            >
+                              Выбран
+                            </span>
+                          )}
+                        </div>
+                        {details && (
+                          <div className="mt-0.5 text-xs" style={{ color: palette.muted }}>
+                            {details}
+                          </div>
+                        )}
+                        {addr.comment && (
+                          <div className="mt-0.5 text-[11.5px] italic" style={{ color: palette.muted }}>
+                            {addr.comment}
+                          </div>
+                        )}
+                      </div>
+                    </button>
+
+                    <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
+                      {!isSelected && onSelectSavedAddressRecord && (
+                        <button
+                          type="button"
+                          onClick={() => onSelectSavedAddressRecord(addr)}
+                          className="h-8 cursor-pointer rounded-full px-3 text-xs font-semibold"
+                          style={{
+                            backgroundColor: palette.surfaceMuted,
+                            border: `1px solid ${palette.border}`,
+                            color: palette.heading,
+                          }}
+                        >
+                          Выбрать
+                        </button>
+                      )}
+                      {onDeleteSavedAddress && (
+                        confirming ? (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={deleting}
+                              onClick={async () => {
+                                setDeletingAddrId(addr.id);
+                                try {
+                                  await onDeleteSavedAddress(addr.id);
+                                } finally {
+                                  setDeletingAddrId(null);
+                                  setConfirmDeleteAddrId(null);
+                                }
+                              }}
+                              className="h-8 cursor-pointer rounded-full px-3 text-xs font-bold disabled:opacity-50"
+                              style={{ backgroundColor: palette.danger, color: '#FFFFFF' }}
+                            >
+                              {deleting ? 'Удаление…' : 'Удалить'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteAddrId(null)}
+                              className="h-8 cursor-pointer rounded-full px-2.5 text-xs font-medium"
+                              style={{ backgroundColor: palette.surfaceMuted, color: palette.muted }}
+                            >
+                              Отмена
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteAddrId(addr.id)}
+                            className="h-8 cursor-pointer rounded-full px-3 text-xs font-semibold"
+                            style={{
+                              backgroundColor: 'rgba(220,38,38,0.08)',
+                              color: palette.danger,
+                            }}
+                          >
+                            Удалить
+                          </button>
+                        )
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       );
     }
 
@@ -848,29 +1042,29 @@ export function HistoryLoyaltyPage({
 
   const nativeContent = (
     <div className="space-y-4 sm:space-y-6">
-      {/* Mobile Sub-view Back Header */}
-      {(guestProfile || section === 'orders') && section !== 'overview' && (
-        <div className="lg:hidden">
+      {/* Unified Sub-view Page with Back Button on Mobile, Tablet & Desktop */}
+      {section !== 'overview' && (
+        <div className="space-y-4">
           <button
             type="button"
             onClick={() => setSection('overview')}
-            className="group inline-flex items-center gap-2 py-1 text-[13px] font-semibold transition-opacity hover:opacity-80"
+            className="group inline-flex cursor-pointer items-center gap-2 py-1 text-[13px] font-semibold transition-opacity hover:opacity-80 focus:outline-none"
             style={{ color: palette.heading }}
           >
             <span
-              className="flex h-7 w-7 items-center justify-center rounded-full transition-transform group-hover:-translate-x-0.5"
+              className="flex h-8 w-8 items-center justify-center rounded-full transition-transform group-hover:-translate-x-0.5"
               style={{ backgroundColor: palette.accentSoft, color: palette.accent }}
             >
-              <AltArrowLeftIcon size={14} />
+              <AltArrowLeftIcon size={15} />
             </span>
             <span>Назад в профиль</span>
           </button>
-          <div className="mt-3">{renderSubView()}</div>
+          <div>{renderSubView()}</div>
         </div>
       )}
 
-      {/* Main Profile View (always visible on Desktop; visible on Mobile when section === 'overview') */}
-      <div className={(guestProfile || section === 'orders') && section !== 'overview' ? 'hidden lg:block' : 'block'}>
+      {/* Main Profile View (shown when section === 'overview' on all viewports) */}
+      <div className={section !== 'overview' ? 'hidden' : 'block'}>
         {/* 1. COMPACT APP PROFILE HEADER CARD */}
         <div
           className="flex items-center justify-between gap-3 p-4 sm:p-5"
@@ -1193,9 +1387,9 @@ export function HistoryLoyaltyPage({
         )}
 
         {/* 2. LOYALTY CARD / PERKS STRIP */}
-        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
-          {/* Left column: Loyalty Card + Native iOS-style grouped lists */}
-          <div className={guestProfile ? 'space-y-4 lg:col-span-5' : 'space-y-4 lg:col-span-12'}>
+        <div className="mt-4 space-y-4">
+          {/* Unified Profile Groups */}
+          <div className="space-y-4">
             {guestProfile ? (
               <div
                 className="relative overflow-hidden p-5 text-white shadow-sm"
@@ -1375,17 +1569,17 @@ export function HistoryLoyaltyPage({
                   {renderRow({
                     key: 'addresses',
                     icon: <MapPointWaveIcon size={18} />,
-                    title: 'Адреса доставки',
+                    title: 'Мои адреса',
                     subtitle:
+                      savedAddresses[0]?.address ||
                       guestProfile.addresses?.[0]?.address ||
-                      guestProfile.customer.savedAddresses[0] ||
                       'Добавить дом или офис',
                     trailing: (
                       <span
                         className="font-mono-tabular rounded-full px-2 py-0.5 text-[11px] font-bold"
                         style={{ backgroundColor: palette.surfaceMuted, color: palette.heading }}
                       >
-                        {guestProfile.addresses?.length ?? guestProfile.customer.savedAddresses.length}
+                        {savedAddresses.length}
                       </span>
                     ),
                     onClick: () => setSection('addresses'),
@@ -1463,28 +1657,30 @@ export function HistoryLoyaltyPage({
                       setSection('orders');
                     },
                   })}
+                {!guestProfile &&
+                  renderRow({
+                    key: 'guest_addresses',
+                    icon: <MapPointWaveIcon size={18} />,
+                    title: 'Мои адреса',
+                    subtitle:
+                      savedAddresses[0]?.address || 'Добавить адрес для быстрой доставки',
+                    trailing:
+                      savedAddresses.length > 0 ? (
+                        <span
+                          className="font-mono-tabular rounded-full px-2 py-0.5 text-[11px] font-bold"
+                          style={{ backgroundColor: palette.surfaceMuted, color: palette.heading }}
+                        >
+                          {savedAddresses.length}
+                        </span>
+                      ) : undefined,
+                    onClick: () => setSection('addresses'),
+                  })}
                 {renderRow({
                   key: 'promos',
                   icon: <TicketSaleIcon size={18} />,
                   title: 'Акции и промокоды',
                   subtitle: 'Скидки, подарки и комбо',
                   onClick: () => onNavigate({ kind: 'promos', fromProfile: true }),
-                })}
-                {renderRow({
-                  key: 'favorites',
-                  icon: <HeartIcon size={18} />,
-                  title: 'Избранное',
-                  subtitle: favoritesCount > 0 ? `Сохранено блюд: ${favoritesCount}` : 'Ваши любимые блюда',
-                  trailing:
-                    favoritesCount > 0 ? (
-                      <span
-                        className="font-mono-tabular rounded-full px-2 py-0.5 text-[11px] font-bold"
-                        style={{ backgroundColor: palette.accentSoft, color: palette.accent }}
-                      >
-                        {favoritesCount}
-                      </span>
-                    ) : undefined,
-                  onClick: () => onNavigate({ kind: 'favorites' }),
                 })}
                 {renderRow({
                   key: 'review',
@@ -1535,7 +1731,7 @@ export function HistoryLoyaltyPage({
                     key: 'pwa',
                     icon: <DownloadMinimalisticIcon size={18} />,
                     title: 'Установить приложение',
-                    subtitle: 'Быстрый запуск с экрана телефона',
+                    subtitle: 'Быстрый запуск с рабочего стола или экрана телефона',
                     trailing: <CupStarIcon size={16} style={{ color: palette.accent }} />,
                     onClick: onInstallPwa,
                     accentIcon: true,
@@ -1570,68 +1766,6 @@ export function HistoryLoyaltyPage({
               </div>
             )}
           </div>
-
-          {/* Right column on Desktop when signed in: live detail pane (Orders / Bonuses / Addresses) */}
-          {guestProfile && (
-            <div className="hidden space-y-4 lg:col-span-7 lg:block">
-              {/* Desktop quick tab bar */}
-              <div
-                className="inline-flex flex-wrap gap-1 rounded-2xl p-1"
-                style={{ backgroundColor: palette.surfaceMuted, border: `1px solid ${palette.border}` }}
-              >
-                {(
-                  [
-                    { key: 'orders', label: `Заказы и брони (${guestProfile.orders.length + bookingHistory.length})` },
-                    { key: 'bonuses', label: `Бонусы (${guestProfile.transactions.length})` },
-                    {
-                      key: 'inbox',
-                      label:
-                        effectiveUnreadCount > 0 ? `Входящие (${effectiveUnreadCount})` : 'Входящие',
-                    },
-                    {
-                      key: 'addresses',
-                      label: `Адреса (${guestProfile.addresses?.length ?? guestProfile.customer.savedAddresses.length})`,
-                    },
-                    { key: 'referral', label: 'Пригласи друга' },
-                    { key: 'profile', label: 'Профиль' },
-                    { key: 'sessions', label: `Устройства (${guestProfile.activeSessionsCount ?? 1})` },
-                  ] as const
-                ).map((tab) => {
-                  const active = (section === 'overview' ? 'orders' : section) === tab.key;
-                  return (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      onClick={() => setSection(tab.key)}
-                      className="cursor-pointer whitespace-nowrap shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2"
-                      style={{
-                        backgroundColor: active ? palette.surface : 'transparent',
-                        color: active ? palette.accent : palette.muted,
-                      }}
-                    >
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Render chosen tab (defaults to orders & bookings on desktop) */}
-              {(() => {
-                const desktopTab = section === 'overview' ? 'orders' : section;
-                if (desktopTab === 'orders') {
-                  return renderOrdersAndBookingsContent();
-                }
-                return renderSubView();
-              })()}
-            </div>
-          )}
-
-          {/* Desktop guest (not signed in) booking history view */}
-          {!guestProfile && section === 'orders' && (
-            <div className="hidden space-y-4 lg:col-span-7 lg:block">
-              {renderOrdersAndBookingsContent()}
-            </div>
-          )}
         </div>
       </div>
     </div>

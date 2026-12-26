@@ -5,6 +5,7 @@ import { runMigrations } from '../pg/migrations.ts';
 import {
   applyUpdate,
   buildReleasesApiUrl,
+  getUpdateProgress,
   isNewerVersion,
   loadUpdateConfig,
   parseSemverParts,
@@ -109,6 +110,15 @@ test('applyUpdate returns manual CLI command when UPDATER_WEBHOOK_URL is not con
     const rb = await applyUpdate({ tag: 'v1.3.0', action: 'rollback' });
     assert.equal(rb.triggered, false);
     assert.equal(rb.command, 'sudo restavo rollback v1.3.0');
+
+    // Reject shell injection tags
+    const bad = await applyUpdate({ tag: 'v1.0.0; rm -rf /', action: 'update' });
+    assert.equal(bad.triggered, false);
+    assert.equal(bad.statusCode, 400);
+
+    const prog = await getUpdateProgress();
+    assert.equal(prog.webhookEnabled, false);
+    assert.equal(prog.status, 'idle');
   } finally {
     if (prevWebhook !== undefined) {
       process.env.UPDATER_WEBHOOK_URL = prevWebhook;

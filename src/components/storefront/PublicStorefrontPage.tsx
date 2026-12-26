@@ -885,6 +885,55 @@ export function PublicStorefrontPage() {
     }
   };
 
+  const handleDeleteSavedAddressRecord = useCallback(
+    async (addressId: string) => {
+      if (guestToken && guestProfile) {
+        const res = await apiV1.deleteGuestAddress(addressId, guestToken);
+        await refreshGuestProfile();
+        const remaining = res.addresses ?? [];
+        if (selectedAddressId === addressId) {
+          const next = remaining[0];
+          if (next) {
+            setSelectedAddressId(next.id);
+            setGuestAddress(next.address);
+            setGuestCoords({ lat: next.lat ?? null, lon: next.lon ?? null });
+          } else {
+            setSelectedAddressId('');
+            setGuestAddress('');
+            setGuestCoords({ lat: null, lon: null });
+          }
+        }
+      } else {
+        setGuestLocalAddresses((prev) => {
+          const remaining = prev.filter((a) => a.id !== addressId);
+          if (remaining.length > 0 && !remaining.some((a) => a.isDefault)) {
+            remaining[0] = { ...remaining[0], isDefault: true };
+          }
+          try {
+            localStorage.setItem('restavo_guest_local_addresses_v1', JSON.stringify(remaining));
+          } catch {
+            // ignore storage errors
+          }
+          if (selectedAddressId === addressId) {
+            const next = remaining[0];
+            if (next) {
+              setSelectedAddressId(next.id);
+              setGuestAddress(next.address);
+              setGuestCoords({ lat: next.lat ?? null, lon: next.lon ?? null });
+            } else {
+              setSelectedAddressId('');
+              setGuestAddress('');
+              setGuestCoords({ lat: null, lon: null });
+            }
+          }
+          return remaining;
+        });
+      }
+      notifyInfo('Адрес удалён');
+    },
+    [guestToken, guestProfile, selectedAddressId, notifyInfo],
+  );
+
   useEffect(() => {
     if (!branchAvailability) return;
     if (!branchAvailability.canOrderNow && branchAvailability.canPreorder && preorderSlots.length > 0) {
@@ -2953,6 +3002,11 @@ export function PublicStorefrontPage() {
                 setGuestAddress(addr);
                 setGuestCoords({ lat: null, lon: null });
               }}
+              savedAddresses={savedAddresses}
+              selectedAddressId={selectedAddressId || undefined}
+              onSelectSavedAddressRecord={handleSelectSavedAddressRecord}
+              onOpenAddAddressModal={() => setAddressModalOpen(true)}
+              onDeleteSavedAddress={handleDeleteSavedAddressRecord}
               onOpenCart={openCartAdaptive}
               onApplyPromoCode={(code) => {
                 setPromoCode(code);

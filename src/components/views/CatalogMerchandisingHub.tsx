@@ -29,6 +29,7 @@ import { notifyError, notifySuccess } from '../../utils/toastBus';
 import {
   CheckCircleIcon,
   CloseCircleIcon,
+  DownloadMinimalisticIcon,
   RefreshCircleIcon,
   ShieldKeyholeIcon,
   TrashBinTrashIcon,
@@ -103,6 +104,10 @@ const IMPORT_FIELD_DEFS: { key: CatalogImportFieldKey; label: string }[] = [
   { key: 'price', label: 'Цена' },
   { key: 'oldPrice', label: 'Старая цена' },
   { key: 'weightGrams', label: 'Вес (г)' },
+  { key: 'kcal', label: 'Ккал' },
+  { key: 'protein', label: 'Белки' },
+  { key: 'fat', label: 'Жиры' },
+  { key: 'carbs', label: 'Углеводы' },
   { key: 'shortDescription', label: 'Описание' },
   { key: 'ingredients', label: 'Состав' },
   { key: 'inStock', label: 'Наличие' },
@@ -1518,8 +1523,8 @@ export function CatalogMerchandisingHub({ activeTab }: { activeTab: CatalogMerch
               }}
               placeholder={
                 importFormat === 'csv'
-                  ? 'externalId;name;categoryId;price;weightGrams;inStock\nsku-101;Филадельфия Лайт;cat-rolls;590;240;true'
-                  : 'Вставьте JSON или YML…'
+                  ? 'externalId;name;categoryId;price;oldPrice;weightGrams;kcal;protein;fat;carbs;inStock\nsku-101;Филадельфия Лайт;Фирменные роллы;590;;240;380;16;14;42;true'
+                  : 'Вставьте JSON (с categories и products) или YML…'
               }
               className="w-full rounded-xl p-3 font-mono-tabular text-xs outline-none"
               style={{
@@ -1552,6 +1557,34 @@ export function CatalogMerchandisingHub({ activeTab }: { activeTab: CatalogMerch
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              const sampleCsv =
+                '\uFEFFexternalId;name;categoryId;price;oldPrice;weightGrams;kcal;protein;fat;carbs;shortDescription;ingredients;inStock;badges;tags;image\n' +
+                'sku-demo-1;Филадельфия Классик;Фирменные роллы;640;720;260;410;18;16;44;Нежный ролл с лососем и сливочным сыром;Лосось, сыр филадельфия, рис, нори;true;hit;лосось,ролл;\n' +
+                'sku-demo-2;Том Ям с креветками;Горячие супы;590;;350;310;21;14;24;Острый тайский суп на кокосовом молоке;Креветки, кокосовое молоко, шампиньоны, лайм;true;spicy;суп,острое;\n';
+              const blob = new Blob([sampleCsv], { type: 'text/csv;charset=utf-8' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = 'restavo-import-template.csv';
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+              URL.revokeObjectURL(url);
+            }}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold"
+            style={{
+              backgroundColor: 'var(--restavo-section)',
+              border: '1px solid var(--restavo-border)',
+              color: 'var(--restavo-heading)',
+            }}
+          >
+            <DownloadMinimalisticIcon size={14} />
+            <span>Шаблон CSV (с КБЖУ)</span>
+          </button>
+
           <button
             type="button"
             disabled={runningImport || !importContent.trim()}
@@ -1605,6 +1638,11 @@ export function CatalogMerchandisingHub({ activeTab }: { activeTab: CatalogMerch
               <span style={{ color: '#DC2626' }}>
                 Ошибок: <span className="font-mono-tabular">{importPreview.errorCount}</span>
               </span>
+              {(importPreview.createdCategoriesCount ?? 0) > 0 && (
+                <span style={{ color: 'var(--restavo-accent)' }}>
+                  Новых категорий: <span className="font-mono-tabular">{importPreview.createdCategoriesCount}</span>
+                </span>
+              )}
             </div>
 
             {importPreview.rows.length > 0 && (

@@ -1125,7 +1125,7 @@ export function ProductsView() {
                       { key: 'price', label: 'Цена (₽)' },
                       { key: 'oldPrice', label: 'Старая цена (₽)' },
                       { key: 'weightGrams', label: 'Вес (г)' },
-                      { key: 'kcal', label: 'Ккал' },
+                      { key: 'piecesCount', label: 'Кол-во (шт.)' },
                     ] as const
                   ).map((field) => (
                     <div key={field.key}>
@@ -1135,11 +1135,12 @@ export function ProductsView() {
                       <input
                         id={`f-${field.key}`}
                         type="number"
+                        min={0}
                         value={editingProduct[field.key] ?? ''}
                         onChange={(e) =>
                           setEditingProduct({
                             ...editingProduct,
-                            [field.key]: e.target.value ? Number(e.target.value) : undefined,
+                            [field.key]: e.target.value !== '' ? Number(e.target.value) : undefined,
                           })
                         }
                         className="font-mono-tabular h-10 w-full rounded-xl px-3 text-sm outline-none"
@@ -1151,6 +1152,47 @@ export function ProductsView() {
                       />
                     </div>
                   ))}
+                </div>
+
+                <div>
+                  <div className="mb-2 text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
+                    Пищевая ценность (КБЖУ)
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {(
+                      [
+                        { key: 'kcal', label: 'Энергия (ккал)' },
+                        { key: 'protein', label: 'Белки (г)' },
+                        { key: 'fat', label: 'Жиры (г)' },
+                        { key: 'carbs', label: 'Углеводы (г)' },
+                      ] as const
+                    ).map((field) => (
+                      <div key={field.key}>
+                        <label htmlFor={`f-${field.key}`} className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
+                          {field.label}
+                        </label>
+                        <input
+                          id={`f-${field.key}`}
+                          type="number"
+                          min={0}
+                          step="0.1"
+                          value={editingProduct[field.key] ?? ''}
+                          onChange={(e) =>
+                            setEditingProduct({
+                              ...editingProduct,
+                              [field.key]: e.target.value !== '' ? Number(e.target.value) : 0,
+                            })
+                          }
+                          className="font-mono-tabular h-10 w-full rounded-xl px-3 text-sm outline-none"
+                          style={{
+                            backgroundColor: 'var(--restavo-section)',
+                            border: '1px solid var(--restavo-border)',
+                            color: 'var(--restavo-heading)',
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
                 <div>

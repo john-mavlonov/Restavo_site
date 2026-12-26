@@ -3256,6 +3256,10 @@ export type CatalogImportFieldKey =
   | 'price'
   | 'oldPrice'
   | 'weightGrams'
+  | 'kcal'
+  | 'protein'
+  | 'fat'
+  | 'carbs'
   | 'shortDescription'
   | 'ingredients'
   | 'inStock'
@@ -3283,6 +3287,7 @@ export interface CatalogImportPreviewResult {
   updateCount: number;
   skipCount: number;
   errorCount: number;
+  createdCategoriesCount?: number;
   rows: CatalogImportPreviewRow[];
 }
 

@@ -465,14 +465,26 @@ export function ProductDetailPage({
               type="button"
               onClick={() => onToggleFavorite(product.id)}
               aria-label={isFavorite ? 'Убрать из избранного' : 'В избранное'}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-transform active:scale-90"
+              aria-pressed={isFavorite}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-all active:scale-90"
               style={{
-                backgroundColor: isFavorite ? palette.accentSoft : palette.surface,
-                border: `1px solid ${isFavorite ? palette.accent : palette.border}`,
-                color: isFavorite ? palette.accent : palette.heading,
+                backgroundColor: isFavorite
+                  ? palette.isDark
+                    ? 'rgba(225, 29, 72, 0.22)'
+                    : 'rgba(255, 241, 242, 0.96)'
+                  : palette.surface,
+                border: `1px solid ${isFavorite ? 'rgba(225, 29, 72, 0.45)' : palette.border}`,
+                color: isFavorite ? '#E11D48' : palette.heading,
+                boxShadow: isFavorite ? '0 4px 12px rgba(225, 29, 72, 0.18)' : undefined,
               }}
             >
-              <HeartIcon size={20} />
+              {isFavorite ? (
+                <svg width={20} height={20} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+                </svg>
+              ) : (
+                <HeartIcon size={20} />
+              )}
             </button>
           </div>
 
@@ -510,45 +522,60 @@ export function ProductDetailPage({
           )}
 
           {/* Hairline specification grid (Вес / Количество / Калории / БЖУ) */}
-          <div
-            className="mt-6 grid grid-cols-2 gap-4 border-y py-4 sm:grid-cols-4"
-            style={{ borderColor: palette.border }}
-          >
-            <div>
-              <div className="text-[12px]" style={{ color: palette.muted }}>
-                Вес
+          {(() => {
+            const hasKcal = calc.kcal > 0;
+            const hasMacros = calc.protein > 0 || calc.fat > 0 || calc.carbs > 0;
+            const hasWeight = calc.weightGrams > 0;
+            const hasPieces = Boolean(product.piecesCount);
+            if (!hasWeight && !hasPieces && !hasKcal && !hasMacros) return null;
+            return (
+              <div
+                className="mt-6 grid grid-cols-2 gap-4 border-y py-4 sm:grid-cols-4"
+                style={{ borderColor: palette.border }}
+              >
+                {hasWeight && (
+                  <div>
+                    <div className="text-[12px]" style={{ color: palette.muted }}>
+                      Вес
+                    </div>
+                    <div className="tabular-nums mt-0.5 text-[15px] font-semibold" style={{ color: palette.heading }}>
+                      {calc.weightGrams} г
+                    </div>
+                  </div>
+                )}
+                {hasPieces && (
+                  <div>
+                    <div className="text-[12px]" style={{ color: palette.muted }}>
+                      Количество
+                    </div>
+                    <div className="tabular-nums mt-0.5 text-[15px] font-semibold" style={{ color: palette.heading }}>
+                      {product.piecesCount} шт.
+                    </div>
+                  </div>
+                )}
+                {hasKcal && (
+                  <div>
+                    <div className="text-[12px]" style={{ color: palette.muted }}>
+                      Энергия
+                    </div>
+                    <div className="tabular-nums mt-0.5 text-[15px] font-semibold" style={{ color: palette.heading }}>
+                      {calc.kcal} ккал
+                    </div>
+                  </div>
+                )}
+                {hasMacros && (
+                  <div>
+                    <div className="text-[12px]" style={{ color: palette.muted }}>
+                      Б / Ж / У
+                    </div>
+                    <div className="tabular-nums mt-0.5 text-[14px] font-semibold" style={{ color: palette.heading }}>
+                      {calc.protein} / {calc.fat} / {calc.carbs} г
+                    </div>
+                  </div>
+                )}
               </div>
-              <div className="tabular-nums mt-0.5 text-[15px] font-semibold" style={{ color: palette.heading }}>
-                {calc.weightGrams} г
-              </div>
-            </div>
-            {product.piecesCount ? (
-              <div>
-                <div className="text-[12px]" style={{ color: palette.muted }}>
-                  Количество
-                </div>
-                <div className="tabular-nums mt-0.5 text-[15px] font-semibold" style={{ color: palette.heading }}>
-                  {product.piecesCount} шт.
-                </div>
-              </div>
-            ) : null}
-            <div>
-              <div className="text-[12px]" style={{ color: palette.muted }}>
-                Энергия
-              </div>
-              <div className="tabular-nums mt-0.5 text-[15px] font-semibold" style={{ color: palette.heading }}>
-                {calc.kcal} ккал
-              </div>
-            </div>
-            <div>
-              <div className="text-[12px]" style={{ color: palette.muted }}>
-                Б / Ж / У
-              </div>
-              <div className="tabular-nums mt-0.5 text-[14px] font-semibold" style={{ color: palette.heading }}>
-                {calc.protein} / {calc.fat} / {calc.carbs} г
-              </div>
-            </div>
-          </div>
+            );
+          })()}
 
           {calc.missingNutritionData && (
             <div className="mt-2 text-[12px]" style={{ color: palette.muted }}>

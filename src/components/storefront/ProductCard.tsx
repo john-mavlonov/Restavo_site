@@ -80,6 +80,21 @@ export function ProductCard({
     </div>
   );
 
+  const renderFavoriteHeart = (size = 16) =>
+    isFavorite ? (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="currentColor"
+        aria-hidden="true"
+      >
+        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+      </svg>
+    ) : (
+      <HeartIcon size={size} />
+    );
+
   const renderFavoriteBtn = () => (
     <button
       type="button"
@@ -88,14 +103,22 @@ export function ProductCard({
         onToggleFavorite(product.id);
       }}
       aria-label={isFavorite ? 'Убрать из избранного' : 'Добавить в избранное'}
-      className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-md transition-transform active:scale-90 sm:right-2.5 sm:top-2.5 sm:h-9 sm:w-9"
+      aria-pressed={isFavorite}
+      className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-md transition-all active:scale-90 sm:right-2.5 sm:top-2.5 sm:h-9 sm:w-9"
       style={{
-        backgroundColor: palette.isDark ? 'rgba(15, 22, 20, 0.72)' : 'rgba(255, 255, 255, 0.88)',
-        border: `1px solid ${palette.border}`,
-        color: isFavorite ? palette.accent : palette.muted,
+        backgroundColor: isFavorite
+          ? palette.isDark
+            ? 'rgba(225, 29, 72, 0.22)'
+            : 'rgba(255, 241, 242, 0.96)'
+          : palette.isDark
+            ? 'rgba(15, 22, 20, 0.72)'
+            : 'rgba(255, 255, 255, 0.88)',
+        border: `1px solid ${isFavorite ? 'rgba(225, 29, 72, 0.45)' : palette.border}`,
+        color: isFavorite ? '#E11D48' : palette.muted,
+        boxShadow: isFavorite ? '0 4px 12px rgba(225, 29, 72, 0.2)' : undefined,
       }}
     >
-      <HeartIcon size={16} />
+      {renderFavoriteHeart(16)}
     </button>
   );
 
@@ -502,11 +525,12 @@ export function ProductCard({
               <button
                 type="button"
                 onClick={() => onToggleFavorite(product.id)}
-                className="shrink-0 p-1"
-                style={{ color: isFavorite ? palette.accent : palette.muted }}
-                aria-label="Избранное"
+                className="shrink-0 rounded-full p-1 transition-transform active:scale-90"
+                style={{ color: isFavorite ? '#E11D48' : palette.muted }}
+                aria-label={isFavorite ? 'Убрать из избранного' : 'Добавить в избранное'}
+                aria-pressed={isFavorite}
               >
-                <HeartIcon size={15} />
+                {renderFavoriteHeart(16)}
               </button>
             </div>
             {product.shortDescription && (

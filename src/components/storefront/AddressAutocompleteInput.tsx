@@ -207,10 +207,10 @@ export function AddressAutocompleteInput({
                       {item.value}
                     </div>
                     <div className="mt-0.5 flex items-center gap-1.5 text-[11px]" style={{ color: palette.muted }}>
-                      <span>{item.city || 'Санкт-Петербург'}</span>
+                      {item.city && <span>{item.city}</span>}
                       {item.lat !== null && item.lon !== null && (
                         <>
-                          <span>·</span>
+                          {item.city && <span>·</span>}
                           <span className="inline-flex items-center gap-0.5" style={{ color: palette.accent }}>
                             <Routing2Icon size={12} />
                             автозона

@@ -43,6 +43,18 @@ export interface ApplyUpdateResult {
   statusCode?: number;
 }
 
+export interface UpdateProgressSnapshot {
+  webhookEnabled: boolean;
+  agentReachable: boolean;
+  status: 'idle' | 'running' | 'success' | 'failed';
+  action: string;
+  targetTag: string;
+  startedAt: string;
+  finishedAt: string;
+  exitCode: number | null;
+  logLines: string[];
+}
+
 interface UpdateCacheState {
   releases: ReleaseInfo[];
   latestVersion: string;
@@ -492,11 +504,88 @@ export async function checkUpdatesNow(db: PgDatabase): Promise<UpdateStatusSnaps
   return getUpdateStatus(db);
 }
 
+export async function getUpdateProgress(): Promise<UpdateProgressSnapshot> {
+  const webhookUrl = process.env.UPDATER_WEBHOOK_URL?.trim() || '';
+  if (!webhookUrl) {
+    return {
+      webhookEnabled: false,
+      agentReachable: false,
+      status: 'idle',
+      action: '',
+      targetTag: '',
+      startedAt: '',
+      finishedAt: '',
+      exitCode: null,
+      logLines: [],
+    };
+  }
+
+  const statusUrl = webhookUrl.replace(/\/apply\/?$/i, '/status');
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 4000);
+  try {
+    const headers: Record<string, string> = {};
+    const secret = process.env.UPDATER_SECRET?.trim();
+    if (secret) {
+      headers['X-Restavo-Updater-Secret'] = secret;
+    }
+    const resp = await fetch(statusUrl, { method: 'GET', headers, signal: controller.signal });
+    if (!resp.ok) {
+      return {
+        webhookEnabled: true,
+        agentReachable: false,
+        status: 'idle',
+        action: '',
+        targetTag: '',
+        startedAt: '',
+        finishedAt: '',
+        exitCode: null,
+        logLines: [],
+      };
+    }
+    const data = (await resp.json()) as Partial<UpdateProgressSnapshot>;
+    return {
+      webhookEnabled: true,
+      agentReachable: true,
+      status: data.status === 'running' || data.status === 'success' || data.status === 'failed' ? data.status : 'idle',
+      action: String(data.action ?? ''),
+      targetTag: String(data.targetTag ?? ''),
+      startedAt: String(data.startedAt ?? ''),
+      finishedAt: String(data.finishedAt ?? ''),
+      exitCode: typeof data.exitCode === 'number' ? data.exitCode : null,
+      logLines: Array.isArray(data.logLines) ? data.logLines.map(String) : [],
+    };
+  } catch {
+    return {
+      webhookEnabled: true,
+      agentReachable: false,
+      status: 'idle',
+      action: '',
+      targetTag: '',
+      startedAt: '',
+      finishedAt: '',
+      exitCode: null,
+      logLines: [],
+    };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 export async function applyUpdate(input: {
   tag: string;
   action?: string;
 }): Promise<ApplyUpdateResult> {
   const tag = input.tag.trim();
+  if (!/^(latest|main|v?[0-9]+\.[0-9]+\.[0-9]+([a-zA-Z0-9._-]*)?)$/.test(tag)) {
+    return {
+      triggered: false,
+      command: '',
+      message: `Недопустимый формат тега версии: ${tag}`,
+      error: `Недопустимый формат тега версии: ${tag}`,
+      statusCode: 400,
+    };
+  }
   const action = input.action === 'rollback' ? 'rollback' : 'update';
   const command = `sudo restavo ${action} ${tag}`;
   const webhookUrl = process.env.UPDATER_WEBHOOK_URL?.trim() || '';
