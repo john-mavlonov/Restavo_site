@@ -12,8 +12,7 @@ export function isSafeImageSrc(value?: string | null): value is string {
   const trimmed = value.trim();
   if (!trimmed) return false;
   return (
-    trimmed.startsWith('/uploads/') ||
-    trimmed.startsWith('/src/') ||
+    (trimmed.startsWith('/') && !trimmed.startsWith('//')) ||
     trimmed.startsWith('https://') ||
     trimmed.startsWith('http://')
   );

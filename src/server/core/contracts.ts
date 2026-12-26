@@ -1198,10 +1198,22 @@ export const AnalyticsSnapshotRebuildSchema = z
 export const ContentPageBlockSchema = z
   .object({
     id: z.string().trim().min(1).max(64),
-    type: z.enum(['summary', 'paragraph', 'callout', 'steps', 'table']),
+    type: z.enum(['summary', 'paragraph', 'callout', 'steps', 'table', 'image', 'faq', 'cta']),
     title: z.string().trim().max(200).optional(),
     body: z.string().max(15_000),
     tone: z.enum(['info', 'tip', 'warning']).optional(),
+    imageUrl: z.string().trim().max(500).optional(),
+    ctaLabel: z.string().trim().max(120).optional(),
+    ctaUrl: z.string().trim().max(500).optional(),
+    faqItems: z
+      .array(
+        z.object({
+          q: z.string().trim().max(300),
+          a: z.string().trim().max(3000),
+        }),
+      )
+      .max(30)
+      .optional(),
   })
   .strict();
 

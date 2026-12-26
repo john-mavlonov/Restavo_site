@@ -658,7 +658,13 @@ export function PublicStorefrontPage() {
 
   // Chapter 25: Online Table Booking Modal
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
-  const [reservationSettings, setReservationSettings] = useState<ReservationSettings | null>(null);
+  const [reservationSettings, setReservationSettings] = useState<ReservationSettings | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const ssr = (
+      window as unknown as { __RESTAVO_BOOTSTRAP__?: { reservationSettings?: ReservationSettings | null } }
+    ).__RESTAVO_BOOTSTRAP__?.reservationSettings;
+    return ssr ?? null;
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -3236,25 +3242,136 @@ export function PublicStorefrontPage() {
                         {pg.title}
                       </h1>
                       <div className="space-y-4">
-                        {pg.blocks.map((blk) => (
-                          <div
-                            key={blk.id}
-                            className="rounded-3xl p-5"
-                            style={{
-                              backgroundColor: blk.type === 'callout' ? palette.accentSoft : palette.surface,
-                              border: `1px solid ${blk.type === 'callout' ? palette.accent : palette.border}`,
-                            }}
-                          >
-                            {blk.title && (
-                              <h2 className="mb-2 text-base font-bold" style={{ color: palette.heading }}>
-                                {blk.title}
-                              </h2>
-                            )}
-                            <p className="whitespace-pre-line text-sm leading-relaxed" style={{ color: palette.text }}>
-                              {blk.body}
-                            </p>
-                          </div>
-                        ))}
+                        {pg.blocks.map((blk) => {
+                          if (blk.type === 'image') {
+                            return (
+                              <figure
+                                key={blk.id}
+                                className="overflow-hidden rounded-3xl"
+                                style={{ backgroundColor: palette.surface, border: `1px solid ${palette.border}` }}
+                              >
+                                {blk.imageUrl && (
+                                  <img
+                                    src={blk.imageUrl}
+                                    alt={blk.title || pg.title}
+                                    className="max-h-[420px] w-full object-cover"
+                                  />
+                                )}
+                                {(blk.title || blk.body) && (
+                                  <figcaption className="p-4 space-y-1">
+                                    {blk.title && (
+                                      <div className="text-sm font-bold" style={{ color: palette.heading }}>
+                                        {blk.title}
+                                      </div>
+                                    )}
+                                    {blk.body && (
+                                      <div className="text-xs leading-relaxed" style={{ color: palette.muted }}>
+                                        {blk.body}
+                                      </div>
+                                    )}
+                                  </figcaption>
+                                )}
+                              </figure>
+                            );
+                          }
+                          if (blk.type === 'faq') {
+                            const items = blk.faqItems ?? [];
+                            return (
+                              <div
+                                key={blk.id}
+                                className="rounded-3xl p-5 space-y-3"
+                                style={{ backgroundColor: palette.surface, border: `1px solid ${palette.border}` }}
+                              >
+                                {blk.title && (
+                                  <h2 className="text-base font-bold" style={{ color: palette.heading }}>
+                                    {blk.title}
+                                  </h2>
+                                )}
+                                <div className="space-y-2">
+                                  {items.map((item, idx) => (
+                                    <details
+                                      key={idx}
+                                      className="rounded-2xl px-4 py-3"
+                                      style={{
+                                        backgroundColor: palette.surfaceMuted,
+                                        border: `1px solid ${palette.border}`,
+                                      }}
+                                    >
+                                      <summary
+                                        className="cursor-pointer text-sm font-semibold"
+                                        style={{ color: palette.heading }}
+                                      >
+                                        {item.q || `Вопрос ${idx + 1}`}
+                                      </summary>
+                                      <p
+                                        className="mt-2 whitespace-pre-line text-sm leading-relaxed"
+                                        style={{ color: palette.text }}
+                                      >
+                                        {item.a}
+                                      </p>
+                                    </details>
+                                  ))}
+                                </div>
+                              </div>
+                            );
+                          }
+                          if (blk.type === 'cta') {
+                            const href = (blk.ctaUrl || '/catalog').trim();
+                            return (
+                              <div
+                                key={blk.id}
+                                className="flex flex-wrap items-center justify-between gap-4 rounded-3xl p-5"
+                                style={{ backgroundColor: palette.accentSoft, border: `1px solid ${palette.accent}` }}
+                              >
+                                <div className="space-y-1">
+                                  {blk.title && (
+                                    <h2 className="text-base font-bold" style={{ color: palette.heading }}>
+                                      {blk.title}
+                                    </h2>
+                                  )}
+                                  {blk.body && (
+                                    <p className="text-sm leading-relaxed" style={{ color: palette.text }}>
+                                      {blk.body}
+                                    </p>
+                                  )}
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (href === '/catalog') navigateStore({ kind: 'catalog' });
+                                    else if (href === '/aktsii' || href === '/promos') navigateStore({ kind: 'promos' });
+                                    else if (/^https?:\/\//i.test(href)) window.open(href, '_blank', 'noopener,noreferrer');
+                                    else window.location.href = href;
+                                  }}
+                                  className="inline-flex h-11 items-center gap-2 rounded-full px-5 text-xs font-bold transition-transform active:scale-95"
+                                  style={{ backgroundColor: palette.accent, color: palette.accentText }}
+                                >
+                                  <span>{blk.ctaLabel || 'Перейти в меню'}</span>
+                                  <AltArrowRightIcon size={14} />
+                                </button>
+                              </div>
+                            );
+                          }
+                          return (
+                            <div
+                              key={blk.id}
+                              className="rounded-3xl p-5"
+                              style={{
+                                backgroundColor: blk.type === 'callout' ? palette.accentSoft : palette.surface,
+                                border: `1px solid ${blk.type === 'callout' ? palette.accent : palette.border}`,
+                              }}
+                            >
+                              {blk.title && (
+                                <h2 className="mb-2 text-base font-bold" style={{ color: palette.heading }}>
+                                  {blk.title}
+                                </h2>
+                              )}
+                              <p className="whitespace-pre-line text-sm leading-relaxed" style={{ color: palette.text }}>
+                                {blk.body}
+                              </p>
+                            </div>
+                          );
+                        })}
                       </div>
                     </article>
                   ) : (
@@ -3346,27 +3463,166 @@ export function PublicStorefrontPage() {
           ) : (
             /* HOME VIEW — All blocks wired to live JSX template runtime */
             (() => {
+              const bannerTitle = activeBanner?.title?.trim() || brandTitle;
+              const bannerSubtitle = activeBanner?.subtitle?.trim() || brandSubtitle;
+              const bannerCtaLabel = activeBanner?.ctaLabel?.trim() || 'Открыть меню';
+              const bannerStyle = activeBanner?.style ?? 'hero_gradient';
+              const handleBannerCta = () => {
+                const action = activeBanner?.ctaAction ?? 'catalog';
+                if (action === 'promos') {
+                  navigateStore({ kind: 'promos' });
+                } else if (action === 'booking') {
+                  setBookingModalOpen(true);
+                } else if (action === 'custom' && activeBanner?.ctaUrl?.trim()) {
+                  const target = activeBanner.ctaUrl.trim();
+                  if (/^https?:\/\//i.test(target)) {
+                    window.open(target, '_blank', 'noopener,noreferrer');
+                  } else {
+                    window.location.href = target;
+                  }
+                } else {
+                  navigateStore({ kind: 'catalog' });
+                }
+              };
+
+              const bannerRadius = `${Math.min(28, Math.max(16, palette.radiusPx + 4))}px`;
+
               const bannersSlot = (
                 <div data-preview-anchor="banners">
+                  {bannerStyle === 'split_media' ? (
                     <section
-                      className="relative overflow-hidden"
+                      className="grid grid-cols-1 overflow-hidden lg:grid-cols-12"
                       style={{
-                        backgroundColor: '#19120D',
-                        borderRadius: `${Math.min(28, Math.max(16, palette.radiusPx + 4))}px`,
+                        backgroundColor: palette.surface,
+                        border: `1px solid ${palette.border}`,
+                        borderRadius: bannerRadius,
+                      }}
+                    >
+                      <div className="flex flex-col justify-between p-6 sm:p-10 lg:col-span-7">
+                        <div className="space-y-3">
+                          <div
+                            className="text-[28px] font-extrabold leading-[1.08] tracking-tight sm:text-4xl lg:text-5xl"
+                            style={{ fontFamily: palette.headingFont, color: palette.heading }}
+                          >
+                            {bannerTitle}
+                          </div>
+                          <div className="text-sm font-medium sm:text-lg" style={{ color: palette.muted }}>
+                            {bannerSubtitle}
+                          </div>
+                        </div>
+                        <div className="mt-6 flex flex-wrap items-center gap-2.5">
+                          <button
+                            type="button"
+                            onClick={handleBannerCta}
+                            className="inline-flex h-11 items-center gap-2 rounded-full px-5 text-xs font-bold shadow-sm transition-transform active:scale-[0.98] sm:text-sm"
+                            style={{ backgroundColor: palette.accent, color: palette.accentText }}
+                          >
+                            <span>{bannerCtaLabel}</span>
+                            <AltArrowRightIcon size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => navigateStore({ kind: 'promos' })}
+                            className="inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-xs font-semibold sm:text-sm"
+                            style={{
+                              backgroundColor: palette.surfaceMuted,
+                              color: palette.heading,
+                              border: `1px solid ${palette.border}`,
+                            }}
+                          >
+                            <TicketSaleIcon size={15} />
+                            <span>Акции и скидки</span>
+                          </button>
+                        </div>
+                      </div>
+                      <div
+                        className="relative min-h-[220px] lg:col-span-5"
+                        style={{ backgroundColor: palette.surfaceMuted }}
+                      >
+                        {activeBanner?.imageDesktop ? (
+                          <img
+                            src={activeBanner.imageDesktop}
+                            alt={bannerTitle}
+                            className="h-full w-full object-cover object-center"
+                          />
+                        ) : (
+                          <div
+                            className="flex h-full min-h-[220px] items-center justify-center p-6 text-center text-xs font-semibold"
+                            style={{
+                              background: `linear-gradient(135deg, ${palette.accentSoft}, ${palette.surfaceMuted})`,
+                              color: palette.muted,
+                            }}
+                          >
+                            {brandTitle}
+                          </div>
+                        )}
+                      </div>
+                    </section>
+                  ) : bannerStyle === 'compact_banner' ? (
+                    <section
+                      className="relative overflow-hidden p-5 sm:p-7"
+                      style={{
+                        backgroundColor: palette.surface,
+                        border: `1px solid ${palette.border}`,
+                        borderRadius: bannerRadius,
                       }}
                     >
                       {activeBanner?.imageDesktop && (
                         <img
                           src={activeBanner.imageDesktop}
-                          alt={brandTitle}
-                          className="absolute inset-0 h-full w-full object-cover object-center opacity-75"
+                          alt={bannerTitle}
+                          className="absolute inset-0 h-full w-full object-cover object-center opacity-20"
+                        />
+                      )}
+                      <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="space-y-1">
+                          <div
+                            className="text-xl font-extrabold tracking-tight sm:text-3xl"
+                            style={{ fontFamily: palette.headingFont, color: palette.heading }}
+                          >
+                            {bannerTitle}
+                          </div>
+                          <div className="text-xs sm:text-sm" style={{ color: palette.muted }}>
+                            {bannerSubtitle}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={handleBannerCta}
+                            className="inline-flex h-10 items-center gap-1.5 rounded-full px-5 text-xs font-bold sm:text-sm"
+                            style={{ backgroundColor: palette.accent, color: palette.accentText }}
+                          >
+                            <span>{bannerCtaLabel}</span>
+                            <AltArrowRightIcon size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    </section>
+                  ) : (
+                    <section
+                      className="relative overflow-hidden"
+                      style={{
+                        backgroundColor: bannerStyle === 'dark_spotlight' ? '#111114' : '#19120D',
+                        borderRadius: bannerRadius,
+                      }}
+                    >
+                      {activeBanner?.imageDesktop && (
+                        <img
+                          src={activeBanner.imageDesktop}
+                          alt={bannerTitle}
+                          className={`absolute inset-0 h-full w-full object-cover object-center ${
+                            bannerStyle === 'dark_spotlight' ? 'opacity-45' : 'opacity-75'
+                          }`}
                         />
                       )}
                       <div
                         className="absolute inset-0"
                         style={{
                           background:
-                            'linear-gradient(95deg, rgba(20,13,9,0.92) 0%, rgba(20,13,9,0.72) 52%, rgba(20,13,9,0.22) 100%)',
+                            bannerStyle === 'dark_spotlight'
+                              ? `radial-gradient(circle at 80% 20%, ${palette.accent}33 0%, rgba(14,14,18,0.92) 60%)`
+                              : 'linear-gradient(95deg, rgba(20,13,9,0.92) 0%, rgba(20,13,9,0.72) 52%, rgba(20,13,9,0.22) 100%)',
                         }}
                       />
 
@@ -3376,10 +3632,10 @@ export function PublicStorefrontPage() {
                             className="text-[28px] font-extrabold leading-[1.05] tracking-tight text-[#FAF7F2] sm:text-5xl lg:text-6xl"
                             style={{ fontFamily: palette.headingFont }}
                           >
-                            {brandTitle}
+                            {bannerTitle}
                           </div>
                           <div className="text-[14px] font-semibold sm:text-xl lg:text-2xl" style={{ color: palette.accent }}>
-                            {brandSubtitle}
+                            {bannerSubtitle}
                           </div>
 
                           <div className="grid max-w-[420px] grid-cols-3 gap-2 pt-2 text-center text-[9.5px] font-semibold uppercase tracking-wider text-white/90 sm:gap-3 sm:pt-3 sm:text-[11px]">
@@ -3410,15 +3666,16 @@ export function PublicStorefrontPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => navigateStore({ kind: 'catalog' })}
+                            onClick={handleBannerCta}
                             className="inline-flex h-10 items-center gap-1.5 rounded-full bg-white/15 px-4 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/25 sm:h-12 sm:gap-2 sm:px-6 sm:text-sm"
                           >
-                            <span>Открыть меню</span>
+                            <span>{bannerCtaLabel}</span>
                             <AltArrowRightIcon size={15} />
                           </button>
                         </div>
                       </div>
                     </section>
+                  )}
                 </div>
               );
 
@@ -3647,94 +3904,73 @@ export function PublicStorefrontPage() {
                   size="lg"
                 />
 
-                {/* Real App Brand Icons Dock (Telegram, VK, WhatsApp, Yandex Maps, 2GIS) */}
-                <div className="flex flex-wrap items-center gap-2.5">
-                  {brandSettings.links.telegram && (
-                    <a
-                      href={brandSettings.links.telegram}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label="Telegram"
-                      className="group inline-flex h-10 items-center gap-2 rounded-2xl px-3.5 text-xs font-semibold transition-all hover:-translate-y-0.5"
-                      style={{
-                        backgroundColor: palette.surface,
-                        border: `1px solid ${palette.border}`,
-                        color: palette.heading,
-                      }}
-                    >
-                      <TelegramAppIcon size={22} />
-                      <span>Telegram</span>
-                    </a>
-                  )}
-                  {brandSettings.links.vk && (
-                    <a
-                      href={brandSettings.links.vk}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label="ВКонтакте"
-                      className="group inline-flex h-10 items-center gap-2 rounded-2xl px-3.5 text-xs font-semibold transition-all hover:-translate-y-0.5"
-                      style={{
-                        backgroundColor: palette.surface,
-                        border: `1px solid ${palette.border}`,
-                        color: palette.heading,
-                      }}
-                    >
-                      <VkAppIcon size={22} />
-                      <span>VK</span>
-                    </a>
-                  )}
-                  {brandSettings.supportPhone && (
-                    <a
-                      href={`https://wa.me/${brandSettings.supportPhone.replace(/[^\d]/g, '')}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label="WhatsApp"
-                      className="group inline-flex h-10 items-center gap-2 rounded-2xl px-3.5 text-xs font-semibold transition-all hover:-translate-y-0.5"
-                      style={{
-                        backgroundColor: palette.surface,
-                        border: `1px solid ${palette.border}`,
-                        color: palette.heading,
-                      }}
-                    >
-                      <WhatsAppAppIcon size={22} />
-                      <span>WhatsApp</span>
-                    </a>
-                  )}
-                  {brandSettings.links.yandexMaps && (
-                    <a
-                      href={brandSettings.links.yandexMaps}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label="Яндекс Карты"
-                      className="group inline-flex h-10 items-center gap-2 rounded-2xl px-3.5 text-xs font-semibold transition-all hover:-translate-y-0.5"
-                      style={{
-                        backgroundColor: palette.surface,
-                        border: `1px solid ${palette.border}`,
-                        color: palette.heading,
-                      }}
-                    >
-                      <YandexMapsAppIcon size={22} />
-                      <span>Яндекс Карты</span>
-                    </a>
-                  )}
-                  {brandSettings.links.twoGis && (
-                    <a
-                      href={brandSettings.links.twoGis}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label="2ГИС"
-                      className="group inline-flex h-10 items-center gap-2 rounded-2xl px-3.5 text-xs font-semibold transition-all hover:-translate-y-0.5"
-                      style={{
-                        backgroundColor: palette.surface,
-                        border: `1px solid ${palette.border}`,
-                        color: palette.heading,
-                      }}
-                    >
-                      <TwoGisAppIcon size={22} />
-                      <span>2ГИС</span>
-                    </a>
-                  )}
-                </div>
+                {/* Managed Social Channels Dock (strictly enabled items with URL, no ghost WhatsApp) */}
+                {(() => {
+                  const activeSocials = Array.isArray(brandSettings.socialChannels)
+                    ? brandSettings.socialChannels.filter((ch) => ch.enabled && ch.url.trim().length > 0)
+                    : [
+                        brandSettings.links?.telegram
+                          ? { id: 'tg', type: 'telegram' as const, label: 'Telegram', url: brandSettings.links.telegram, enabled: true }
+                          : null,
+                        brandSettings.links?.vk
+                          ? { id: 'vk', type: 'vk' as const, label: 'VK', url: brandSettings.links.vk, enabled: true }
+                          : null,
+                        brandSettings.links?.whatsapp
+                          ? { id: 'wa', type: 'whatsapp' as const, label: 'WhatsApp', url: brandSettings.links.whatsapp, enabled: true }
+                          : null,
+                        brandSettings.links?.yandexMaps
+                          ? { id: 'ym', type: 'yandexMaps' as const, label: 'Яндекс Карты', url: brandSettings.links.yandexMaps, enabled: true }
+                          : null,
+                        brandSettings.links?.twoGis
+                          ? { id: '2g', type: 'twoGis' as const, label: '2ГИС', url: brandSettings.links.twoGis, enabled: true }
+                          : null,
+                      ].filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+                  if (activeSocials.length === 0) return null;
+                  return (
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      {activeSocials.map((ch) => {
+                        const iconNode =
+                          ch.type === 'telegram' ? (
+                            <TelegramAppIcon size={22} />
+                          ) : ch.type === 'vk' ? (
+                            <VkAppIcon size={22} />
+                          ) : ch.type === 'whatsapp' ? (
+                            <WhatsAppAppIcon size={22} />
+                          ) : ch.type === 'yandexMaps' ? (
+                            <YandexMapsAppIcon size={22} />
+                          ) : ch.type === 'twoGis' ? (
+                            <TwoGisAppIcon size={22} />
+                          ) : (
+                            <span
+                              className="flex h-[22px] w-[22px] items-center justify-center rounded-full text-[11px] font-bold"
+                              style={{ backgroundColor: palette.accentSoft, color: palette.accent }}
+                            >
+                              {ch.label.slice(0, 1).toUpperCase()}
+                            </span>
+                          );
+                        return (
+                          <a
+                            key={ch.id}
+                            href={ch.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label={ch.label}
+                            className="group inline-flex h-10 items-center gap-2 rounded-2xl px-3.5 text-xs font-semibold transition-all hover:-translate-y-0.5"
+                            style={{
+                              backgroundColor: palette.surface,
+                              border: `1px solid ${palette.border}`,
+                              color: palette.heading,
+                            }}
+                          >
+                            {iconNode}
+                            <span>{ch.label}</span>
+                          </a>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Middle Architectural Columns */}

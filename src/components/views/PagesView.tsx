@@ -17,21 +17,24 @@ import type {
   SeoDiagnosticsReport,
 } from '../../types/domain';
 import { ThemedSelect } from '../ui/ThemedSelect';
-import { CmsExtrasPanels } from '../common/CmsExtrasPanels';
+import { ImageUploadField } from '../common/ImageUploadField';
 
 const BLOCK_TYPE_LABELS: Record<ContentPageBlock['type'], string> = {
   summary: 'Коротко / Резюме',
   paragraph: 'Абзац текста',
-  callout: 'Коллаут «Важно / Совет»',
+  callout: 'Важно / Совет',
+  image: 'Фото / Картинка',
+  faq: 'Вопросы и ответы (FAQ)',
+  cta: 'Кнопка действия',
   steps: 'Нумерованные шаги',
-  table: 'Адаптивная таблица',
+  table: 'Таблица',
 };
 
 const MEDIA_FOLDERS = [
-  { value: 'general', label: 'Общие (general)' },
-  { value: 'menu', label: 'Меню (menu)' },
-  { value: 'banners', label: 'Баннеры (banners)' },
-  { value: 'pages', label: 'Страницы (pages)' },
+  { value: 'general', label: 'Общие' },
+  { value: 'menu', label: 'Меню' },
+  { value: 'banners', label: 'Баннеры' },
+  { value: 'pages', label: 'Страницы' },
 ];
 
 const ENTITY_TYPE_LABELS: Record<MediaAssetUsageRef['entityType'], string> = {
@@ -58,13 +61,14 @@ function formatBytes(bytes: number): string {
 export function PagesView() {
   const { pages, refreshAdminWorkspace, notifySuccess } = usePlatform();
   const [sectionTab, setSectionTab] = usePersistedTab<
-    'pages' | 'redirects' | 'menus' | 'blocks' | 'media' | 'reviews' | 'seo'
+    'pages' | 'media' | 'reviews' | 'seo'
   >({
     storageKey: 'pages_section_tab',
     queryParam: 'tab',
     defaultValue: 'pages',
-    allowedValues: ['pages', 'redirects', 'menus', 'blocks', 'media', 'reviews', 'seo'],
+    allowedValues: ['pages', 'media', 'reviews', 'seo'],
   });
+  const [autoFillingAlts, setAutoFillingAlts] = useState(false);
   const [selectedId, setSelectedId] = useState<string>(pages[0]?.id ?? '');
   const [draftPage, setDraftPage] = useState<ContentPage | null>(pages[0] ?? null);
   const [isDirty, setIsDirty] = useState(false);
@@ -357,16 +361,65 @@ export function PagesView() {
     const block: ContentPageBlock = {
       id: `b-${Date.now()}`,
       type,
-      title: BLOCK_TYPE_LABELS[type],
+      title:
+        type === 'faq'
+          ? 'Частые вопросы'
+          : type === 'cta'
+            ? 'Готовы сделать заказ?'
+            : type === 'image'
+              ? 'Подпись к фото'
+              : BLOCK_TYPE_LABELS[type],
       body:
         type === 'steps'
           ? '1. Первый шаг\n2. Второй шаг\n3. Третий шаг'
           : type === 'table'
             ? 'Зона | Стоимость | Время\nЗелёная | 0 ₽ | 30 мин\nЖёлтая | 190 ₽ | 45 мин'
-            : 'Текст структурного блока страницы...',
+            : type === 'image' || type === 'faq'
+              ? ''
+              : type === 'cta'
+                ? 'Выберите любимые блюда — привезём горячими за 35–45 минут.'
+                : 'Текст структурного блока страницы...',
       tone: type === 'callout' ? 'tip' : undefined,
+      imageUrl: type === 'image' ? '' : undefined,
+      ctaLabel: type === 'cta' ? 'Перейти в меню' : undefined,
+      ctaUrl: type === 'cta' ? '/catalog' : undefined,
+      faqItems:
+        type === 'faq'
+          ? [{ q: 'Сколько времени занимает доставка?', a: 'В среднем 35–45 минут с момента подтверждения заказа.' }]
+          : undefined,
     };
     updatePageLocal({ blocks: [...activePage.blocks, block] });
+  };
+
+  const handleAutoFillEmptyAlts = async () => {
+    const emptyAssets = mediaAssets.filter((a) => !a.altText?.trim());
+    if (emptyAssets.length === 0) {
+      notifySuccess('Все Alt-тексты уже заполнены', 'Пустых описаний не найдено');
+      return;
+    }
+    setAutoFillingAlts(true);
+    let updatedCount = 0;
+    try {
+      for (const asset of emptyAssets) {
+        const ref = asset.usedBy?.[0];
+        const generatedAlt = ref
+          ? `${ref.entityLabel} — ${ENTITY_TYPE_LABELS[ref.entityType].toLowerCase()}`
+          : asset.filename
+              .replace(/\.[^.]+$/, '')
+              .replace(/^img-[a-f0-9-]+$/i, 'Изображение меню ресторана')
+              .replace(/[_-]+/g, ' ')
+              .trim();
+        if (!generatedAlt) continue;
+        await apiV1.updateMediaAsset(asset.id, { altText: generatedAlt });
+        updatedCount += 1;
+      }
+      await loadMedia();
+      notifySuccess(`Заполнено Alt-текстов: ${updatedCount}`, 'SEO-описания изображений обновлены');
+    } catch (err) {
+      setMediaError(err instanceof Error ? err.message : 'Не удалось автозаполнить Alt-тексты');
+    } finally {
+      setAutoFillingAlts(false);
+    }
   };
 
   // ---------------- MEDIA HANDLERS ----------------
@@ -547,9 +600,6 @@ export function PagesView() {
             {(
               [
                 { id: 'pages', label: `Страницы (${pages.length})`, icon: 'document' },
-                { id: 'redirects', label: 'Редиректы 301', icon: 'arrowRight' },
-                { id: 'menus', label: 'Меню навигации', icon: 'menu' },
-                { id: 'blocks', label: 'Общие блоки', icon: 'layers' },
                 { id: 'media', label: `Медиатека (${mediaAssets.length})`, icon: 'image' },
                 { id: 'reviews', label: `Отзывы (${reviews.length})`, icon: 'chat' },
                 { id: 'seo', label: 'SEO и Sitemap', icon: 'globe' },
@@ -771,6 +821,18 @@ export function PagesView() {
                     <AppIcon name="history" size={13} />
                     <span>Ревизии ({revisions.length})</span>
                   </button>
+                  {activePage.status === 'published' && activePage.slug && (
+                    <a
+                      href={`/page/${encodeURIComponent(activePage.slug)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-opacity hover:opacity-80"
+                      style={{ color: 'var(--restavo-accent)' }}
+                    >
+                      <span>На сайте</span>
+                      <AppIcon name="externalLink" size={12} />
+                    </a>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -946,7 +1008,13 @@ export function PagesView() {
                               ),
                             })
                           }
-                          placeholder="Подзаголовок блока"
+                          placeholder={
+                            block.type === 'image'
+                              ? 'Подпись к изображению'
+                              : block.type === 'cta'
+                                ? 'Заголовок призыва к действию'
+                                : 'Подзаголовок блока'
+                          }
                           aria-label="Подзаголовок блока"
                           className="h-8 w-full rounded-lg px-2.5 text-xs font-semibold outline-none"
                           style={{
@@ -955,24 +1023,172 @@ export function PagesView() {
                             color: 'var(--restavo-heading)',
                           }}
                         />
-                        <textarea
-                          rows={3}
-                          value={block.body}
-                          onChange={(e) =>
-                            updatePageLocal({
-                              blocks: activePage.blocks.map((b) =>
-                                b.id === block.id ? { ...b, body: e.target.value } : b,
-                              ),
-                            })
-                          }
-                          aria-label="Содержимое блока"
-                          className="w-full rounded-lg p-2.5 text-xs outline-none"
-                          style={{
-                            backgroundColor: 'var(--restavo-surface)',
-                            border: '1px solid var(--restavo-border)',
-                            color: 'var(--restavo-text)',
-                          }}
-                        />
+
+                        {block.type === 'image' && (
+                          <ImageUploadField
+                            label="Изображение блока"
+                            value={block.imageUrl ?? ''}
+                            onChange={(url) =>
+                              updatePageLocal({
+                                blocks: activePage.blocks.map((b) =>
+                                  b.id === block.id ? { ...b, imageUrl: url } : b,
+                                ),
+                              })
+                            }
+                          />
+                        )}
+
+                        {block.type === 'cta' && (
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <input
+                              type="text"
+                              value={block.ctaLabel ?? ''}
+                              onChange={(e) =>
+                                updatePageLocal({
+                                  blocks: activePage.blocks.map((b) =>
+                                    b.id === block.id ? { ...b, ctaLabel: e.target.value } : b,
+                                  ),
+                                })
+                              }
+                              placeholder="Текст кнопки (например: Перейти в меню)"
+                              className="h-8 w-full rounded-lg px-2.5 text-xs outline-none"
+                              style={{
+                                backgroundColor: 'var(--restavo-surface)',
+                                border: '1px solid var(--restavo-border)',
+                                color: 'var(--restavo-heading)',
+                              }}
+                            />
+                            <input
+                              type="text"
+                              value={block.ctaUrl ?? ''}
+                              onChange={(e) =>
+                                updatePageLocal({
+                                  blocks: activePage.blocks.map((b) =>
+                                    b.id === block.id ? { ...b, ctaUrl: e.target.value } : b,
+                                  ),
+                                })
+                              }
+                              placeholder="Ссылка (/catalog, /aktsii или https://...)"
+                              className="h-8 w-full rounded-lg px-2.5 text-xs outline-none"
+                              style={{
+                                backgroundColor: 'var(--restavo-surface)',
+                                border: '1px solid var(--restavo-border)',
+                                color: 'var(--restavo-heading)',
+                              }}
+                            />
+                          </div>
+                        )}
+
+                        {block.type === 'faq' ? (
+                          <div className="space-y-2">
+                            {(block.faqItems ?? []).map((item, faqIdx) => (
+                              <div
+                                key={faqIdx}
+                                className="rounded-lg p-2.5 space-y-1.5"
+                                style={{
+                                  backgroundColor: 'var(--restavo-surface)',
+                                  border: '1px solid var(--restavo-border)',
+                                }}
+                              >
+                                <div className="flex items-center gap-2">
+                                  <input
+                                    type="text"
+                                    value={item.q}
+                                    onChange={(e) => {
+                                      const nextFaq = [...(block.faqItems ?? [])];
+                                      nextFaq[faqIdx] = { ...nextFaq[faqIdx], q: e.target.value };
+                                      updatePageLocal({
+                                        blocks: activePage.blocks.map((b) =>
+                                          b.id === block.id ? { ...b, faqItems: nextFaq } : b,
+                                        ),
+                                      });
+                                    }}
+                                    placeholder="Вопрос гостя…"
+                                    className="h-8 flex-1 rounded-lg px-2.5 text-xs font-semibold outline-none"
+                                    style={{
+                                      backgroundColor: 'var(--restavo-section)',
+                                      border: '1px solid var(--restavo-border)',
+                                      color: 'var(--restavo-heading)',
+                                    }}
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const nextFaq = (block.faqItems ?? []).filter((_, i) => i !== faqIdx);
+                                      updatePageLocal({
+                                        blocks: activePage.blocks.map((b) =>
+                                          b.id === block.id ? { ...b, faqItems: nextFaq } : b,
+                                        ),
+                                      });
+                                    }}
+                                    className="text-[11px] font-medium text-red-500"
+                                  >
+                                    Удалить
+                                  </button>
+                                </div>
+                                <textarea
+                                  rows={2}
+                                  value={item.a}
+                                  onChange={(e) => {
+                                    const nextFaq = [...(block.faqItems ?? [])];
+                                    nextFaq[faqIdx] = { ...nextFaq[faqIdx], a: e.target.value };
+                                    updatePageLocal({
+                                      blocks: activePage.blocks.map((b) =>
+                                        b.id === block.id ? { ...b, faqItems: nextFaq } : b,
+                                      ),
+                                    });
+                                  }}
+                                  placeholder="Ответ…"
+                                  className="w-full rounded-lg p-2 text-xs outline-none"
+                                  style={{
+                                    backgroundColor: 'var(--restavo-section)',
+                                    border: '1px solid var(--restavo-border)',
+                                    color: 'var(--restavo-text)',
+                                  }}
+                                />
+                              </div>
+                            ))}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const nextFaq = [...(block.faqItems ?? []), { q: '', a: '' }];
+                                updatePageLocal({
+                                  blocks: activePage.blocks.map((b) =>
+                                    b.id === block.id ? { ...b, faqItems: nextFaq } : b,
+                                  ),
+                                });
+                              }}
+                              className="rounded-lg px-2.5 py-1 text-xs font-semibold"
+                              style={{
+                                backgroundColor: 'var(--restavo-surface)',
+                                border: '1px solid var(--restavo-border)',
+                                color: 'var(--restavo-accent)',
+                              }}
+                            >
+                              + Добавить вопрос
+                            </button>
+                          </div>
+                        ) : (
+                          <textarea
+                            rows={block.type === 'image' || block.type === 'cta' ? 2 : 3}
+                            value={block.body}
+                            onChange={(e) =>
+                              updatePageLocal({
+                                blocks: activePage.blocks.map((b) =>
+                                  b.id === block.id ? { ...b, body: e.target.value } : b,
+                                ),
+                              })
+                            }
+                            placeholder={block.type === 'image' ? 'Дополнительное описание (необязательно)' : 'Содержимое блока'}
+                            aria-label="Содержимое блока"
+                            className="w-full rounded-lg p-2.5 text-xs outline-none"
+                            style={{
+                              backgroundColor: 'var(--restavo-surface)',
+                              border: '1px solid var(--restavo-border)',
+                              color: 'var(--restavo-text)',
+                            }}
+                          />
+                        )}
                       </div>
                     ))}
                   </div>
@@ -1139,16 +1355,28 @@ export function PagesView() {
       {sectionTab === 'media' && (
         <div className="space-y-4">
           <div className="restavo-surface flex flex-wrap items-center justify-between gap-3 p-4">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="w-[185px]">
-                <ThemedSelect
-                  size="sm"
-                  aria-label="Фильтр папки медиатеки"
-                  value={mediaFolderFilter}
-                  onChange={(val) => setMediaFolderFilter(val || 'all')}
-                  data={[{ value: 'all', label: 'Все папки' }, ...MEDIA_FOLDERS]}
-                  allowDeselect={false}
-                />
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                className="inline-flex flex-wrap rounded-xl p-0.5"
+                style={{ backgroundColor: 'var(--restavo-section)', border: '1px solid var(--restavo-border)' }}
+              >
+                {[{ value: 'all', label: 'Все' }, ...MEDIA_FOLDERS].map((f) => {
+                  const active = mediaFolderFilter === f.value;
+                  return (
+                    <button
+                      key={f.value}
+                      type="button"
+                      onClick={() => setMediaFolderFilter(f.value)}
+                      className="rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors"
+                      style={{
+                        backgroundColor: active ? 'var(--restavo-surface)' : 'transparent',
+                        color: active ? 'var(--restavo-heading)' : 'var(--restavo-muted)',
+                      }}
+                    >
+                      {f.label}
+                    </button>
+                  );
+                })}
               </div>
               <input
                 type="text"
@@ -1156,7 +1384,7 @@ export function PagesView() {
                 onChange={(e) => setMediaSearch(e.target.value)}
                 placeholder="Поиск по имени или Alt-тексту…"
                 aria-label="Поиск в медиатеке"
-                className="h-9 w-[230px] rounded-xl px-3 text-xs outline-none"
+                className="h-9 w-[220px] rounded-xl px-3 text-xs outline-none"
                 style={{
                   backgroundColor: 'var(--restavo-section)',
                   border: '1px solid var(--restavo-border)',
@@ -1165,11 +1393,22 @@ export function PagesView() {
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="text-xs" style={{ color: 'var(--restavo-muted)' }}>
-                Папка загрузки:
-              </span>
-              <div className="w-[175px]">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={autoFillingAlts}
+                onClick={() => void handleAutoFillEmptyAlts()}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-opacity hover:opacity-85 disabled:opacity-50"
+                style={{
+                  backgroundColor: 'var(--restavo-section)',
+                  border: '1px solid var(--restavo-border)',
+                  color: 'var(--restavo-heading)',
+                }}
+              >
+                <AppIcon name="star" size={13} />
+                <span>{autoFillingAlts ? 'Заполняем Alt…' : 'Автозаполнить пустые Alt'}</span>
+              </button>
+              <div className="w-[130px]">
                 <ThemedSelect
                   size="sm"
                   aria-label="Папка для новых файлов"
@@ -1886,9 +2125,6 @@ export function PagesView() {
         </div>
       )}
 
-      {(sectionTab === 'redirects' || sectionTab === 'menus' || sectionTab === 'blocks') && (
-        <CmsExtrasPanels mode={sectionTab} notifySuccess={notifySuccess} />
-      )}
     </div>
   );
 }

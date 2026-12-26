@@ -6,11 +6,11 @@ import { fileURLToPath } from 'url';
 import { createApp } from './src/server/app.ts';
 import { defaultWorkerRunner } from './src/server/core/workerRunner.ts';
 import { startUpdateChecker } from './src/server/core/updaterService.ts';
-import { closeDb, getAppSetting, initDb } from './src/server/db.ts';
+import { closeDb, getAppSetting, getPublicStorefrontSnapshot, initDb } from './src/server/db.ts';
 import { buildIconBundle } from './src/server/iconService.ts';
 import { refreshIntegrationsRuntimeCache } from './src/server/integrations.ts';
 import { INITIAL_BRAND_SETTINGS, INITIAL_STOREFRONT_CONFIG } from './src/data/seedData.ts';
-import type { BrandSettings, StorefrontConfig } from './src/types/domain.ts';
+import type { BrandSettings, ReservationSettings, StorefrontConfig } from './src/types/domain.ts';
 
 dotenv.config();
 
@@ -49,15 +49,17 @@ async function startServer(): Promise<void> {
         return cachedBootstrapScript;
       }
       try {
-        const [iconBundle, storefrontConfig, brandSettings] = await Promise.all([
+        const [iconBundle, publicStorefront, reservationSettings] = await Promise.all([
           buildIconBundle(db),
-          getAppSetting<StorefrontConfig>(db, 'storefront_config', INITIAL_STOREFRONT_CONFIG),
-          getAppSetting<BrandSettings>(db, 'brand_settings', INITIAL_BRAND_SETTINGS),
+          getPublicStorefrontSnapshot(db),
+          getAppSetting<ReservationSettings | null>(db, 'reservation_settings', null),
         ]);
         const safeJson = JSON.stringify({
           iconBundle,
-          storefrontConfig,
-          brandSettings,
+          storefrontConfig: publicStorefront.storefrontConfig ?? INITIAL_STOREFRONT_CONFIG,
+          brandSettings: publicStorefront.brandSettings ?? INITIAL_BRAND_SETTINGS,
+          publicStorefront,
+          reservationSettings,
         }).replace(/</g, '\\u003c');
         cachedBootstrapScript = `<script>window.__RESTAVO_BOOTSTRAP__=${safeJson};</script>`;
         cachedBootstrapAt = now;

@@ -819,10 +819,14 @@ export type ContentPagePlacement = 'header' | 'footer' | 'hidden';
 
 export interface ContentPageBlock {
   id: string;
-  type: 'summary' | 'paragraph' | 'callout' | 'steps' | 'table';
+  type: 'summary' | 'paragraph' | 'callout' | 'steps' | 'table' | 'image' | 'faq' | 'cta';
   title?: string;
   body: string;
   tone?: 'info' | 'tip' | 'warning';
+  imageUrl?: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  faqItems?: { q: string; a: string }[];
 }
 
 export interface ContentPage {
@@ -848,6 +852,10 @@ export type HomepageSectionId =
   | 'zones'
   | 'reviews';
 
+export type HeroBannerStyle = 'hero_gradient' | 'split_media' | 'compact_banner' | 'dark_spotlight';
+
+export type HeroBannerAction = 'catalog' | 'promos' | 'booking' | 'custom';
+
 export interface StorefrontBanner {
   id: string;
   title: string;
@@ -855,6 +863,9 @@ export interface StorefrontBanner {
   ctaLabel: string;
   imageDesktop: string;
   active: boolean;
+  style?: HeroBannerStyle;
+  ctaAction?: HeroBannerAction;
+  ctaUrl?: string;
 }
 
 export interface StorefrontThemeColorSet {
@@ -1089,6 +1100,25 @@ export interface ReservationSettings {
   guestPolicyNote: string;
 }
 
+export type SocialChannelType =
+  | 'telegram'
+  | 'vk'
+  | 'whatsapp'
+  | 'instagram'
+  | 'youtube'
+  | 'yandexMaps'
+  | 'twoGis'
+  | 'rutube'
+  | 'website';
+
+export interface SocialChannelItem {
+  id: string;
+  type: SocialChannelType;
+  label: string;
+  url: string;
+  enabled: boolean;
+}
+
 export interface BrandSettings {
   brandName: string;
   orderPrefix: string;
@@ -1101,6 +1131,7 @@ export interface BrandSettings {
     twoGis: string;
     whatsapp: string;
   };
+  socialChannels?: SocialChannelItem[];
   maxDiscountCapPercent: number;
   yandexMetrikaId: string;
   vkPixelId: string;

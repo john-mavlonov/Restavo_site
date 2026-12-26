@@ -102,10 +102,10 @@ export function PromoCardItem({
           <button
             type="button"
             onClick={() => onApplyCode(code)}
-            className="rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-transform active:scale-95"
+            className="cursor-pointer h-8 rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition-opacity hover:opacity-90 active:scale-95"
             style={{
               backgroundColor: inverted ? '#FFFFFF' : isApplied ? palette.success : palette.accent,
-              color: inverted ? palette.accent : '#FFFFFF',
+              color: inverted ? palette.accent : isApplied ? '#FFFFFF' : palette.accentText,
             }}
           >
             {isApplied ? 'Применён ✓' : 'Применить'}

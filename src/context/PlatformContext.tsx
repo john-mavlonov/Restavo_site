@@ -267,6 +267,36 @@ function writeCachedStorefrontConfig(cfg: StorefrontConfig): void {
   }
 }
 
+function readSsrPublicStorefront(): {
+  branches?: Branch[];
+  categories?: Category[];
+  products?: Product[];
+  modifierGroups?: ModifierGroup[];
+  promotions?: PromotionRule[];
+  bonusProgram?: BonusProgramConfig;
+  pages?: ContentPage[];
+} | null {
+  if (typeof window === 'undefined') return null;
+  const pub = (
+    window as unknown as {
+      __RESTAVO_BOOTSTRAP__?: {
+        publicStorefront?: {
+          branches?: Branch[];
+          categories?: Category[];
+          products?: Product[];
+          modifierGroups?: ModifierGroup[];
+          promotions?: PromotionRule[];
+          bonusProgram?: BonusProgramConfig;
+          pages?: ContentPage[];
+        };
+      };
+    }
+  ).__RESTAVO_BOOTSTRAP__?.publicStorefront;
+  return pub && typeof pub === 'object' ? pub : null;
+}
+
+const INITIAL_SSR_PUBLIC = readSsrPublicStorefront();
+
 export function PlatformProvider({ children }: { children: React.ReactNode }) {
   const [appRoute, setAppRoute] = useState<AppRoute>(() =>
     resolveRouteFromPath(window.location.pathname),
@@ -277,7 +307,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     needsInitialSetup: false,
     hasEnvPasscode: false,
   });
-  const [isHydratingPublic, setIsHydratingPublic] = useState(true);
+  const [isHydratingPublic, setIsHydratingPublic] = useState(!INITIAL_SSR_PUBLIC);
   const [isHydratingAdmin, setIsHydratingAdmin] = useState<boolean>(() => Boolean(getAuthToken()));
   const [sseConnected, setSseConnected] = useState(false);
   const [lastRemoteOrderTimestamp, setLastRemoteOrderTimestamp] = useState(0);
@@ -366,17 +396,21 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
 
   // Domain State hydrated from PostgreSQL server (seeded synchronously from SSR/localStorage for 0-flash paint)
   const [brandSettings, setBrandSettingsState] = useState<BrandSettings>(readCachedBrandSettings);
-  const [branches, setBranchesState] = useState<Branch[]>([]);
-  const [categories, setCategoriesState] = useState<Category[]>([]);
-  const [products, setProductsState] = useState<Product[]>([]);
-  const [modifierGroups, setModifierGroupsState] = useState<ModifierGroup[]>([]);
+  const [branches, setBranchesState] = useState<Branch[]>(() => INITIAL_SSR_PUBLIC?.branches ?? []);
+  const [categories, setCategoriesState] = useState<Category[]>(() => INITIAL_SSR_PUBLIC?.categories ?? []);
+  const [products, setProductsState] = useState<Product[]>(() => INITIAL_SSR_PUBLIC?.products ?? []);
+  const [modifierGroups, setModifierGroupsState] = useState<ModifierGroup[]>(
+    () => INITIAL_SSR_PUBLIC?.modifierGroups ?? [],
+  );
   const [orders, setOrders] = useState<Order[]>([]);
-  const [promotions, setPromotionsState] = useState<PromotionRule[]>([]);
-  const [bonusProgram, setBonusProgramState] = useState<BonusProgramConfig>(INITIAL_BONUS_PROGRAM);
+  const [promotions, setPromotionsState] = useState<PromotionRule[]>(() => INITIAL_SSR_PUBLIC?.promotions ?? []);
+  const [bonusProgram, setBonusProgramState] = useState<BonusProgramConfig>(
+    () => INITIAL_SSR_PUBLIC?.bonusProgram ?? INITIAL_BONUS_PROGRAM,
+  );
   const [rfmThresholds, setRfmThresholdsState] = useState<RfmThresholds>(INITIAL_RFM_THRESHOLDS);
   const [customers, setCustomersState] = useState<Customer[]>([]);
   const [campaigns, setCampaignsState] = useState<MarketingCampaign[]>([]);
-  const [pages, setPagesState] = useState<ContentPage[]>([]);
+  const [pages, setPagesState] = useState<ContentPage[]>(() => INITIAL_SSR_PUBLIC?.pages ?? []);
   const [storefrontConfig, setStorefrontConfigState] = useState<StorefrontConfig>(
     readCachedStorefrontConfig,
   );
