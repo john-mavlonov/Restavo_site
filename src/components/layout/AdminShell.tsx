@@ -25,15 +25,24 @@ import { filterOrdersForRole, getAccessibleBranchesForRole } from '../../utils/c
 import { ThemedSelect } from '../ui/ThemedSelect';
 import { NotificationsPopoverButton } from './NotificationsPopoverButton';
 
+interface SubTabDef {
+  id: NavSectionId;
+  label: string;
+  roles: UserRole[];
+  anyPermission?: string[];
+}
+
 interface TopNavDef {
   key: string;
   label: string;
   defaultSection: NavSectionId;
-  sections: { id: NavSectionId; label: string; roles: UserRole[] }[];
+  sections: SubTabDef[];
   icon: React.ComponentType<{ size?: number | string; className?: string }>;
   roles: UserRole[];
+  anyPermission?: string[];
   badge?: number;
   saOnly?: boolean;
+  saSectionStart?: boolean;
 }
 
 const SECTION_META: Record<NavSectionId, { group: string; title: string }> = {
@@ -48,10 +57,11 @@ const SECTION_META: Record<NavSectionId, { group: string; title: string }> = {
   catalog_io: { group: 'Меню', title: 'Импорт / Экспорт и YML' },
   marketing: { group: 'Маркетинг', title: 'Акции, бонусы и гости' },
   analytics: { group: 'Аналитика', title: 'Выручка, ABC и отчёты' },
-  design: { group: 'Дизайн сайта', title: 'Темы, стили, иконки и бренд' },
+  design: { group: 'Дизайн сайта', title: 'Темы, стили и иконки' },
   icons: { group: 'Дизайн сайта', title: 'Иконки и библиотеки' },
-  branches: { group: 'Филиалы и контент', title: 'Филиалы, график и зоны' },
-  pages: { group: 'Филиалы и контент', title: 'Страницы сайта' },
+  branches: { group: 'Филиалы и сайт', title: 'Филиалы, график и зоны' },
+  brand_site: { group: 'Филиалы и сайт', title: 'Бренд, контакты и главный экран' },
+  pages: { group: 'Филиалы и сайт', title: 'Страницы, медиа и отзывы' },
   team: { group: 'Управление', title: 'Команда и журнал действий' },
   settings: { group: 'Управление', title: 'Настройки и бэкапы' },
   integrations: { group: 'Система', title: 'Интеграции и API-ключи' },
@@ -113,79 +123,172 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         key: 'orders',
         label: 'Заказы',
         defaultSection: 'orders',
-        sections: [{ id: 'orders', label: 'Заказы', roles: ['SUPER_ADMIN', 'OWNER', 'BRANCH_MANAGER'] }],
+        sections: [
+          {
+            id: 'orders',
+            label: 'Заказы',
+            roles: ['SUPER_ADMIN', 'OWNER', 'BRANCH_MANAGER'],
+            anyPermission: ['orders.read', 'orders.update_status'],
+          },
+        ],
         icon: ClipboardListIcon,
         roles: ['SUPER_ADMIN', 'OWNER', 'BRANCH_MANAGER'],
+        anyPermission: ['orders.read', 'orders.update_status'],
         badge: activeOrdersCount,
       },
       {
         key: 'reservations',
         label: 'Бронирование столиков',
         defaultSection: 'reservations',
-        sections: [{ id: 'reservations', label: 'Бронирование столиков', roles: ['SUPER_ADMIN', 'OWNER', 'BRANCH_MANAGER'] }],
+        sections: [
+          {
+            id: 'reservations',
+            label: 'Бронирование столиков',
+            roles: ['SUPER_ADMIN', 'OWNER', 'BRANCH_MANAGER'],
+            anyPermission: ['branches.read', 'branches.edit_local', 'branches.edit_global'],
+          },
+        ],
         icon: CalendarIcon,
         roles: ['SUPER_ADMIN', 'OWNER', 'BRANCH_MANAGER'],
+        anyPermission: ['branches.read', 'branches.edit_local', 'branches.edit_global'],
       },
       {
         key: 'menu',
         label: 'Меню',
         defaultSection: 'products',
         sections: [
-          { id: 'products', label: 'Товары и стоп-лист', roles: ['SUPER_ADMIN', 'OWNER', 'BRANCH_MANAGER'] },
-          { id: 'categories', label: 'Категории', roles: ['SUPER_ADMIN', 'OWNER'] },
-          { id: 'modifiers', label: 'Модификаторы', roles: ['SUPER_ADMIN', 'OWNER'] },
-          { id: 'collections', label: 'Подборки', roles: ['SUPER_ADMIN', 'OWNER'] },
-          { id: 'recommendations', label: 'Рекомендации и сортировка', roles: ['SUPER_ADMIN', 'OWNER'] },
-          { id: 'catalog_io', label: 'Импорт / Экспорт', roles: ['SUPER_ADMIN', 'OWNER'] },
+          {
+            id: 'products',
+            label: 'Товары и стоп-лист',
+            roles: ['SUPER_ADMIN', 'OWNER', 'BRANCH_MANAGER'],
+            anyPermission: ['catalog.read', 'catalog.edit_branch_stock', 'catalog.edit_global'],
+          },
+          {
+            id: 'categories',
+            label: 'Категории',
+            roles: ['SUPER_ADMIN', 'OWNER'],
+            anyPermission: ['catalog.edit_global'],
+          },
+          {
+            id: 'modifiers',
+            label: 'Модификаторы',
+            roles: ['SUPER_ADMIN', 'OWNER'],
+            anyPermission: ['catalog.edit_global'],
+          },
+          {
+            id: 'collections',
+            label: 'Подборки',
+            roles: ['SUPER_ADMIN', 'OWNER'],
+            anyPermission: ['catalog.edit_global'],
+          },
+          {
+            id: 'recommendations',
+            label: 'Рекомендации и сортировка',
+            roles: ['SUPER_ADMIN', 'OWNER'],
+            anyPermission: ['catalog.edit_global'],
+          },
+          {
+            id: 'catalog_io',
+            label: 'Импорт / Экспорт',
+            roles: ['SUPER_ADMIN', 'OWNER'],
+            anyPermission: ['catalog.edit_global'],
+          },
         ],
         icon: Bag4Icon,
         roles: ['SUPER_ADMIN', 'OWNER', 'BRANCH_MANAGER'],
+        anyPermission: ['catalog.read', 'catalog.edit_branch_stock', 'catalog.edit_global'],
       },
       {
         key: 'marketing',
         label: 'Маркетинг',
         defaultSection: 'marketing',
-        sections: [{ id: 'marketing', label: 'Акции и гости', roles: ['SUPER_ADMIN', 'OWNER'] }],
+        sections: [
+          {
+            id: 'marketing',
+            label: 'Акции и гости',
+            roles: ['SUPER_ADMIN', 'OWNER'],
+            anyPermission: ['marketing.manage', 'crm.read', 'crm.manage_bonuses'],
+          },
+        ],
         icon: BoltCircleIcon,
         roles: ['SUPER_ADMIN', 'OWNER'],
+        anyPermission: ['marketing.manage', 'crm.read', 'crm.manage_bonuses'],
       },
       {
         key: 'analytics',
         label: 'Аналитика',
         defaultSection: 'analytics',
-        sections: [{ id: 'analytics', label: 'Аналитика', roles: ['SUPER_ADMIN', 'OWNER'] }],
+        sections: [
+          {
+            id: 'analytics',
+            label: 'Аналитика',
+            roles: ['SUPER_ADMIN', 'OWNER'],
+            anyPermission: ['analytics.read', 'finance.read_totals'],
+          },
+        ],
         icon: Chart2Icon,
         roles: ['SUPER_ADMIN', 'OWNER'],
-      },
-      {
-        key: 'site_design',
-        label: 'Дизайн сайта',
-        defaultSection: 'design',
-        sections: [{ id: 'design', label: 'Дизайн сайта', roles: ['SUPER_ADMIN', 'OWNER'] }],
-        icon: Palette2Icon,
-        roles: ['SUPER_ADMIN', 'OWNER'],
+        anyPermission: ['analytics.read', 'finance.read_totals'],
       },
       {
         key: 'storefront',
-        label: 'Филиалы и контент',
+        label: 'Филиалы и сайт',
         defaultSection: 'branches',
         sections: [
-          { id: 'branches', label: 'Филиалы и зоны', roles: ['SUPER_ADMIN', 'OWNER'] },
-          { id: 'pages', label: 'Страницы сайта', roles: ['SUPER_ADMIN', 'OWNER'] },
+          {
+            id: 'branches',
+            label: 'Филиалы и зоны',
+            roles: ['SUPER_ADMIN', 'OWNER'],
+            anyPermission: ['branches.read', 'branches.edit_local', 'branches.edit_global'],
+          },
+          {
+            id: 'brand_site',
+            label: 'Бренд и витрина',
+            roles: ['SUPER_ADMIN', 'OWNER'],
+            anyPermission: ['storefront.manage', 'cms.manage'],
+          },
+          {
+            id: 'pages',
+            label: 'Страницы и контент',
+            roles: ['SUPER_ADMIN', 'OWNER'],
+            anyPermission: ['cms.manage'],
+          },
         ],
         icon: Shop2Icon,
         roles: ['SUPER_ADMIN', 'OWNER'],
+        anyPermission: ['branches.edit_global', 'storefront.manage', 'cms.manage'],
       },
       {
         key: 'manage',
         label: 'Управление',
         defaultSection: 'team',
         sections: [
-          { id: 'team', label: 'Команда и аудит', roles: ['SUPER_ADMIN', 'OWNER'] },
-          { id: 'settings', label: 'Настройки и бэкапы', roles: ['SUPER_ADMIN', 'OWNER'] },
+          {
+            id: 'team',
+            label: 'Команда и роли',
+            roles: ['SUPER_ADMIN', 'OWNER'],
+            anyPermission: ['team.read', 'team.manage', 'rbac.manage'],
+          },
+          {
+            id: 'settings',
+            label: 'Настройки бизнеса',
+            roles: ['SUPER_ADMIN', 'OWNER'],
+            anyPermission: ['storefront.manage', 'security.manage'],
+          },
         ],
         icon: SettingsMinimalisticIcon,
         roles: ['SUPER_ADMIN', 'OWNER'],
+        anyPermission: ['team.read', 'team.manage', 'rbac.manage', 'storefront.manage', 'security.manage'],
+      },
+      {
+        key: 'site_design',
+        label: 'Дизайн сайта',
+        defaultSection: 'design',
+        sections: [{ id: 'design', label: 'Дизайн сайта', roles: ['SUPER_ADMIN'] }],
+        icon: Palette2Icon,
+        roles: ['SUPER_ADMIN'],
+        saOnly: true,
+        saSectionStart: true,
       },
       {
         key: 'integrations',
@@ -203,14 +306,38 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         sections: [{ id: 'superadmin', label: 'Системное управление', roles: ['SUPER_ADMIN'] }],
         icon: Server2Icon,
         roles: ['SUPER_ADMIN'],
+        saOnly: true,
       },
     ],
     [activeOrdersCount],
   );
 
+  const useLiveRbacPerms = Boolean(
+    authUser &&
+      effectiveRole === authUser.role &&
+      effectiveRole !== 'SUPER_ADMIN' &&
+      Array.isArray(authUser.effectivePermissions) &&
+      authUser.effectivePermissions.length > 0,
+  );
+  const permSet = useMemo(
+    () => new Set(authUser?.effectivePermissions ?? []),
+    [authUser?.effectivePermissions],
+  );
+
+  const canSeeNavEntry = (entry: { roles: UserRole[]; anyPermission?: string[]; saOnly?: boolean }) => {
+    if (entry.saOnly) return effectiveRole === 'SUPER_ADMIN';
+    if (effectiveRole === 'SUPER_ADMIN') return true;
+    if (useLiveRbacPerms) {
+      if (!entry.anyPermission || entry.anyPermission.length === 0) return true;
+      return entry.anyPermission.some((p) => permSet.has(p));
+    }
+    return entry.roles.includes(effectiveRole);
+  };
+
   const visibleNavItems = useMemo(
-    () => topNavItems.filter((item) => item.roles.includes(effectiveRole)),
-    [topNavItems, effectiveRole],
+    () => topNavItems.filter((item) => canSeeNavEntry(item)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [topNavItems, effectiveRole, useLiveRbacPerms, permSet],
   );
 
   const activeTopGroup = useMemo(
@@ -220,9 +347,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   const visibleSubTabs = useMemo(() => {
     if (!activeTopGroup) return [];
-    const allowed = activeTopGroup.sections.filter((s) => s.roles.includes(effectiveRole));
+    const allowed = activeTopGroup.sections.filter((s) => canSeeNavEntry(s));
     return allowed.length > 1 ? allowed : [];
-  }, [activeTopGroup, effectiveRole]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTopGroup, effectiveRole, useLiveRbacPerms, permSet]);
 
   const meta = SECTION_META[activeSection];
   const initials = (authUser?.name || 'AD')
@@ -306,9 +434,17 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           return (
             <div
               key={item.key}
-              className={item.saOnly ? 'mt-3 border-t pt-3' : ''}
-              style={item.saOnly ? { borderColor: 'var(--restavo-border)' } : undefined}
+              className={item.saSectionStart ? 'mt-3 border-t pt-3' : ''}
+              style={item.saSectionStart ? { borderColor: 'var(--restavo-border)' } : undefined}
             >
+              {item.saSectionStart && !compact && (
+                <div
+                  className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-wider"
+                  style={{ color: 'var(--restavo-muted)' }}
+                >
+                  Платформа и дизайн
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => {

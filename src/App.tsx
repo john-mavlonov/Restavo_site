@@ -22,6 +22,7 @@ import { StorefrontDesignView } from './components/views/StorefrontDesignView';
 import { IconsManagerView } from './components/views/IconsManagerView';
 import { PagesView } from './components/views/PagesView';
 import { BranchesView } from './components/views/BranchesView';
+import { BrandSiteView } from './components/views/BrandSiteView';
 import { TeamView } from './components/views/TeamView';
 import { SettingsView } from './components/views/SettingsView';
 import { IntegrationsView } from './components/views/IntegrationsView';
@@ -87,10 +88,11 @@ function AdminWorkspaceRouter() {
                 {activeSection === 'catalog_io' && <CatalogMerchandisingHub activeTab="import_export" />}
                 {activeSection === 'marketing' && <MarketingView />}
                 {activeSection === 'analytics' && <AnalyticsView />}
-                {activeSection === 'design' && <StorefrontDesignView />}
-                {activeSection === 'icons' && <IconsManagerView />}
+                {activeSection === 'design' && effectiveRole === 'SUPER_ADMIN' && <StorefrontDesignView />}
+                {activeSection === 'icons' && effectiveRole === 'SUPER_ADMIN' && <IconsManagerView />}
                 {activeSection === 'pages' && <PagesView />}
                 {activeSection === 'branches' && <BranchesView />}
+                {activeSection === 'brand_site' && <BrandSiteView />}
                 {activeSection === 'team' && <TeamView />}
                 {activeSection === 'settings' && <SettingsView />}
                 {activeSection === 'integrations' && effectiveRole === 'SUPER_ADMIN' && <IntegrationsView />}

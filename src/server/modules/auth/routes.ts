@@ -44,6 +44,7 @@ import {
   deleteUserPermissionOverride,
   getRbacCatalogSnapshot,
   hasEffectivePermission,
+  resolveEffectiveAccess,
   setUserRbacRoles,
   simulateUserPermission,
   updateRbacRole,
@@ -777,8 +778,20 @@ export function registerAuthRoutes(app: Express): void {
     },
   );
 
-  app.get('/api/auth/me', requireAuth, (req: AuthenticatedRequest, res) => {
-    res.json({ user: req.principal });
+  app.get('/api/auth/me', requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const db = await getDb();
+      const access = await resolveEffectiveAccess(db, req.principal!);
+      res.json({
+        user: {
+          ...req.principal,
+          effectivePermissions: Array.from(access.permissions),
+          effectiveRoleNames: access.roles.map((r) => r.name),
+        },
+      });
+    } catch {
+      res.json({ user: req.principal });
+    }
   });
 
   // ---------------- STAFF INVITATIONS & PASSWORD RECOVERY ----------------

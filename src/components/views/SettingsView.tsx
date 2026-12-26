@@ -150,115 +150,32 @@ export function SettingsView() {
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Left: Brand & Russian Social Links */}
+        {/* Left: Cart & Checkout Business Policies (Brand & Socials moved to Brand & Site) */}
         <section className="restavo-surface lg:col-span-7 p-5 space-y-5">
-          <h3 className="text-base font-semibold" style={{ color: 'var(--restavo-heading)' }}>
-            Бренд, префикс заказов и каналы связи
-          </h3>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="st-brand" className="mb-1 block text-xs" style={{ color: 'var(--restavo-muted)' }}>
-                Название бренда (White-label)
-              </label>
-              <input
-                id="st-brand"
-                type="text"
-                value={brandSettings.brandName}
-                onChange={(e) => setBrandSettings((prev) => ({ ...prev, brandName: e.target.value }))}
-                className="h-10 w-full rounded-xl px-3 text-sm outline-none"
-                style={{ backgroundColor: 'var(--restavo-section)', border: '1px solid var(--restavo-border)', color: 'var(--restavo-heading)' }}
-              />
-            </div>
-            <div>
-              <label htmlFor="st-prefix" className="mb-1 block text-xs" style={{ color: 'var(--restavo-muted)' }}>
-                Префикс номеров заказов
-              </label>
-              <input
-                id="st-prefix"
-                type="text"
-                maxLength={5}
-                value={brandSettings.orderPrefix}
-                onChange={(e) => setBrandSettings((prev) => ({ ...prev, orderPrefix: e.target.value.toUpperCase() }))}
-                className="font-mono-tabular h-10 w-full rounded-xl px-3 text-sm uppercase outline-none"
-                style={{ backgroundColor: 'var(--restavo-section)', border: '1px solid var(--restavo-border)', color: 'var(--restavo-heading)' }}
-              />
-            </div>
-            <div>
-              <label htmlFor="st-phone" className="mb-1 block text-xs" style={{ color: 'var(--restavo-muted)' }}>
-                Телефон поддержки
-              </label>
-              <input
-                id="st-phone"
-                type="text"
-                value={brandSettings.supportPhone}
-                onChange={(e) => setBrandSettings((prev) => ({ ...prev, supportPhone: e.target.value }))}
-                className="font-mono-tabular h-10 w-full rounded-xl px-3 text-sm outline-none"
-                style={{ backgroundColor: 'var(--restavo-section)', border: '1px solid var(--restavo-border)', color: 'var(--restavo-heading)' }}
-              />
-            </div>
-            <div>
-              <label htmlFor="st-email" className="mb-1 block text-xs" style={{ color: 'var(--restavo-muted)' }}>
-                Email для гостей
-              </label>
-              <input
-                id="st-email"
-                type="email"
-                value={brandSettings.supportEmail}
-                onChange={(e) => setBrandSettings((prev) => ({ ...prev, supportEmail: e.target.value }))}
-                className="h-10 w-full rounded-xl px-3 text-sm outline-none"
-                style={{ backgroundColor: 'var(--restavo-section)', border: '1px solid var(--restavo-border)', color: 'var(--restavo-heading)' }}
-              />
-            </div>
-          </div>
-
-          <div className="space-y-3 pt-2" style={{ borderTop: '1px solid var(--restavo-border)' }}>
-            <div className="text-xs font-semibold" style={{ color: 'var(--restavo-muted)' }}>
-              Соцсети и геосервисы РФ/СНГ
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {(
-                [
-                  { key: 'telegram', label: 'Telegram' },
-                  { key: 'vk', label: 'ВКонтакте' },
-                  { key: 'yandexMaps', label: 'Яндекс.Карты' },
-                  { key: 'twoGis', label: '2ГИС' },
-                  { key: 'whatsapp', label: 'WhatsApp' },
-                ] as const
-              ).map((social) => (
-                <div key={social.key}>
-                  <label htmlFor={`soc-${social.key}`} className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
-                    {social.label}
-                  </label>
-                  <input
-                    id={`soc-${social.key}`}
-                    type="url"
-                    value={brandSettings.links[social.key]}
-                    onChange={(e) =>
-                      setBrandSettings((prev) => ({
-                        ...prev,
-                        links: { ...prev.links, [social.key]: e.target.value },
-                      }))
-                    }
-                    className="h-9 w-full rounded-xl px-3 text-xs outline-none"
-                    style={{ backgroundColor: 'var(--restavo-section)', border: '1px solid var(--restavo-border)', color: 'var(--restavo-heading)' }}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => notifySuccess('Настройки бренда сохранены', 'Обновлены контакты и ссылки на витрине')}
-            className="h-10 rounded-xl px-5 text-xs font-semibold"
-            style={{ backgroundColor: 'var(--restavo-accent)', color: 'var(--restavo-accent-contrast)' }}
+          <div
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4"
+            style={{ backgroundColor: 'var(--restavo-section)', border: '1px solid var(--restavo-border)' }}
           >
-            Сохранить настройки
-          </button>
+            <div className="min-w-0">
+              <div className="text-sm font-semibold" style={{ color: 'var(--restavo-heading)' }}>
+                Бренд, контакты, соцсети и главный экран
+              </div>
+              <div className="mt-0.5 text-xs" style={{ color: 'var(--restavo-muted)' }}>
+                Название, логотип, телефон, ссылки на соцсети, баннер и порядок секций перенесены в «Филиалы и сайт → Бренд и витрина».
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveSection('brand_site')}
+              className="h-9 shrink-0 rounded-xl px-3.5 text-xs font-semibold transition-opacity hover:opacity-90"
+              style={{ backgroundColor: 'var(--restavo-accent)', color: 'var(--restavo-accent-contrast)' }}
+            >
+              Открыть «Бренд и витрина»
+            </button>
+          </div>
 
           {/* Chapter 08: Cart Revalidation, Repeat Order & Allergen Policy */}
-          <div className="space-y-4 pt-5" style={{ borderTop: '1px solid var(--restavo-border)' }}>
+          <div className="space-y-4">
             <div>
               <h3 className="text-base font-semibold" style={{ color: 'var(--restavo-heading)' }}>
                 Корзина, ревалидация цен и аллергены

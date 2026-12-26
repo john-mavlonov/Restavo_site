@@ -217,6 +217,8 @@ export interface AuthUserSession {
   mfaVerified?: boolean;
   mfaEnabled?: boolean;
   stepUpActive?: boolean;
+  effectivePermissions?: string[];
+  effectiveRoleNames?: string[];
 }
 
 const ADMIN_SESSION_STORAGE_KEY = 'restavo_admin_session_token_v1';

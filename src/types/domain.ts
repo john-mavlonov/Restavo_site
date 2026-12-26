@@ -16,6 +16,7 @@ export type NavSectionId =
   | 'icons'
   | 'pages'
   | 'branches'
+  | 'brand_site'
   | 'team'
   | 'settings'
   | 'integrations'

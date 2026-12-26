@@ -476,16 +476,43 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (isHydratingAdmin || !authUser) return;
     if (effectiveRole === 'BRANCH_MANAGER') {
-      if (activeSection !== 'orders' && activeSection !== 'products' && activeSection !== 'dashboard') {
+      const hasCustomPerms =
+        !previewRoleOverride &&
+        !viewAsOwner &&
+        Array.isArray(authUser.effectivePermissions) &&
+        authUser.effectivePermissions.length > 0;
+      if (
+        !hasCustomPerms &&
+        activeSection !== 'orders' &&
+        activeSection !== 'products' &&
+        activeSection !== 'dashboard' &&
+        activeSection !== 'reservations'
+      ) {
         applyActiveSection('orders', true);
       }
       if (selectedBranchId === 'all' && currentManagerBranchIds[0]) {
         setSelectedBranchId(currentManagerBranchIds[0]);
       }
-    } else if (effectiveRole === 'OWNER' && (activeSection === 'superadmin' || activeSection === 'integrations')) {
+    } else if (
+      effectiveRole === 'OWNER' &&
+      (activeSection === 'superadmin' ||
+        activeSection === 'integrations' ||
+        activeSection === 'design' ||
+        activeSection === 'icons')
+    ) {
       applyActiveSection('dashboard', true);
     }
-  }, [isHydratingAdmin, authUser, effectiveRole, activeSection, selectedBranchId, currentManagerBranchIds, applyActiveSection]);
+  }, [
+    isHydratingAdmin,
+    authUser,
+    effectiveRole,
+    previewRoleOverride,
+    viewAsOwner,
+    activeSection,
+    selectedBranchId,
+    currentManagerBranchIds,
+    applyActiveSection,
+  ]);
 
   const refreshPublicStorefront = useCallback(async () => {
     setIsHydratingPublic(true);

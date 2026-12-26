@@ -1603,11 +1603,29 @@ export function PagesView() {
                         }}
                       />
                       <div className="flex items-center justify-end gap-2">
+                        {Boolean(review.replyText) && (
+                          <button
+                            type="button"
+                            disabled={savingReplyId === review.id}
+                            onClick={() => {
+                              setReplyDrafts((prev) => ({ ...prev, [review.id]: '' }));
+                              void handleSaveReviewReply(review);
+                            }}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-opacity hover:opacity-80 disabled:opacity-50"
+                            style={{
+                              backgroundColor: 'var(--restavo-surface)',
+                              border: '1px solid var(--restavo-border)',
+                              color: 'var(--restavo-muted)',
+                            }}
+                          >
+                            Очистить ответ
+                          </button>
+                        )}
                         <button
                           type="button"
-                          disabled={savingReplyId === review.id}
+                          disabled={savingReplyId === review.id || !draft.trim()}
                           onClick={() => handleSaveReviewReply(review)}
-                          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold disabled:opacity-60"
+                          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold disabled:opacity-45"
                           style={{
                             backgroundColor: 'var(--restavo-accent)',
                             color: 'var(--restavo-accent-contrast)',
@@ -1615,11 +1633,7 @@ export function PagesView() {
                         >
                           <AppIcon name="send" size={12} />
                           <span>
-                            {savingReplyId === review.id
-                              ? 'Сохранение…'
-                              : draft.trim()
-                                ? 'Сохранить ответ'
-                                : 'Очистить ответ'}
+                            {savingReplyId === review.id ? 'Сохранение…' : 'Сохранить ответ'}
                           </span>
                         </button>
                       </div>
