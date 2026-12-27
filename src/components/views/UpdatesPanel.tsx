@@ -152,21 +152,22 @@ export function UpdatesPanel({
   };
 
   useEffect(() => {
-    let latestCurrentVersion = '';
-    apiV1
-      .getUpdateStatus()
-      .then((res) => {
-        latestCurrentVersion = res.currentVersion;
-        syncFromResponse(res);
-      })
-      .catch(() => {
-        // Container may be restarting during update; progress poll handles reconnection
-      });
+    let cancelled = false;
+    void Promise.allSettled([apiV1.getUpdateStatus(), apiV1.getUpdateProgress()]).then(
+      ([statusResult, progResult]) => {
+        if (cancelled) return;
+        let currentVersion = '';
+        if (statusResult.status === 'fulfilled') {
+          currentVersion = statusResult.value.currentVersion || '';
+          syncFromResponse(statusResult.value);
+        }
 
-    // Always probe live update progress independently of getUpdateStatus()
-    apiV1
-      .getUpdateProgress()
-      .then((prog) => {
+        if (progResult.status !== 'fulfilled') {
+          // If sessionStorage has an active update, polling stays active and shows reconnecting
+          return;
+        }
+
+        const prog = progResult.value;
         if (prog.status === 'running') {
           setProgress(prog);
           const tag = prog.targetTag || 'update';
@@ -182,7 +183,11 @@ export function UpdatesPanel({
           clearActiveUpdate();
           setPolling(false);
           setApplyingTag(null);
-          if (prog.targetTag && (!latestCurrentVersion || prog.targetTag !== latestCurrentVersion)) {
+          const alreadyOnTarget =
+            Boolean(currentVersion) && Boolean(prog.targetTag) && prog.targetTag === currentVersion;
+          const finishedMs = prog.finishedAt ? Date.parse(prog.finishedAt) : 0;
+          const isStale = finishedMs > 0 && Date.now() - finishedMs > 120_000;
+          if (!alreadyOnTarget && !isStale && prog.targetTag) {
             setProgress(prog);
           } else {
             setProgress(null);
@@ -197,10 +202,11 @@ export function UpdatesPanel({
             setProgress(null);
           }
         }
-      })
-      .catch(() => {
-        // If sessionStorage has an active update, polling stays active and shows reconnecting
-      });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Auto-scroll live terminal console to bottom whenever new lines arrive

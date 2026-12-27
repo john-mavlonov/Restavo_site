@@ -64,11 +64,23 @@ jobs:
       - name: Extract release notes from annotated tag
         run: |
           TAG="${{ steps.vars.outputs.tag }}"
-          NOTES=$(git for-each-ref --format='%(contents)' "refs/tags/${TAG}")
-          if [ -z "$NOTES" ]; then
-            NOTES=$(git log -1 --pretty=%B "$TAG")
+          git fetch --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
+          OBJ_TYPE=$(git cat-file -t "refs/tags/${TAG}" 2>/dev/null || echo "")
+          NOTES=""
+          if [ "$OBJ_TYPE" = "tag" ]; then
+            NOTES=$(git tag -l --format='%(contents)' "${TAG}")
+          fi
+          if [ -z "$(printf '%s' "$NOTES" | tr -d '[:space:]')" ]; then
+            PREV_TAG=$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || echo "")
+            if [ -n "$PREV_TAG" ]; then
+              NOTES=$(git log "${PREV_TAG}..${TAG}" --pretty=format:"- %s")
+            else
+              NOTES=$(git log -1 --pretty=%B "$TAG")
+            fi
           fi
           printf '%s\n' "$NOTES" > release_notes.md
+          echo "=== Release notes (${OBJ_TYPE}) ==="
+          cat release_notes.md
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
