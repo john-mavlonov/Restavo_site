@@ -1085,6 +1085,21 @@ export interface StorefrontConfig {
   savedThemes?: SavedStorefrontTheme[];
 }
 
+export type BranchReservationOverride = Partial<{
+  enabled: boolean;
+  durationOptions: number[];
+  defaultDurationMinutes: number;
+  blackoutDates: string[];
+  disabledWeekdays: number[];
+  maxGuests: number;
+  maxDaysAhead: number;
+  minLeadMinutes: number;
+  bookingOpenTime: string;
+  bookingCloseTime: string;
+  autoConfirm: boolean;
+  guestPolicyNote: string;
+}>;
+
 export interface ReservationSettings {
   enabled: boolean;
   durationOptions: number[];
@@ -1098,6 +1113,7 @@ export interface ReservationSettings {
   bookingCloseTime: string;
   autoConfirm: boolean;
   guestPolicyNote: string;
+  branchOverrides?: Record<string, BranchReservationOverride>;
 }
 
 export type SocialChannelType =

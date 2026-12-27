@@ -131,6 +131,36 @@
   }
 }
 
+/* Modern thin themed scrollbars across both Admin and Storefront */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--sf-border, var(--restavo-border)) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--sf-border, var(--restavo-border));
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--sf-muted, var(--restavo-muted));
+}
+
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 /* Mantine harmonization with isolated RESTAVO Admin tokens */
 .mantine-Drawer-content,
 .mantine-Modal-content {
@@ -139,11 +169,24 @@
   border-color: var(--restavo-border) !important;
 }
 
+.mantine-Modal-content {
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  max-height: 90vh !important;
+}
+
+.mantine-Modal-body {
+  overflow-y: auto !important;
+  flex: 1 1 auto !important;
+}
+
 .mantine-Drawer-header,
 .mantine-Modal-header {
   background-color: var(--restavo-surface) !important;
   color: var(--restavo-heading) !important;
   border-bottom: 1px solid var(--restavo-border);
+  flex-shrink: 0;
 }
 
 /* Isolated thermal printing container (hidden on screen, sole output on print) */

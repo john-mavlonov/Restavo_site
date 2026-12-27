@@ -2,6 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiV1 } from '../../api/client';
 import { useUnsavedChanges } from '../../context/UnsavedChangesContext';
 import { getBrowserTimezone, getTimezoneShortLabel, getZonedDateParts } from '../../utils/timezones';
+import {
+  FALLBACK_RESERVATION_SETTINGS,
+  getBookableBranches,
+  resolveEffectiveReservationSettings,
+} from '../../utils/reservationSettings';
 import { ThemedSelect } from '../ui/ThemedSelect';
 import {
   AltArrowLeftIcon,
@@ -43,20 +48,7 @@ interface TableBookingModalProps {
   onOpenAllBookings?: () => void;
 }
 
-const DEFAULT_SETTINGS: ReservationSettings = {
-  enabled: true,
-  durationOptions: [60, 90, 120, 180],
-  defaultDurationMinutes: 120,
-  blackoutDates: [],
-  disabledWeekdays: [],
-  maxGuests: 12,
-  maxDaysAhead: 30,
-  minLeadMinutes: 30,
-  bookingOpenTime: '10:00',
-  bookingCloseTime: '22:30',
-  autoConfirm: true,
-  guestPolicyNote: 'Стол удерживается 15 минут с момента начала брони.',
-};
+const DEFAULT_SETTINGS: ReservationSettings = FALLBACK_RESERVATION_SETTINGS;
 
 const PUBLIC_STATUS_LABELS: Record<TableReservationStatus, string> = {
   pending: 'Ожидает подтверждения',
@@ -256,19 +248,45 @@ export function TableBookingModal({
   const [settings, setSettings] = useState<ReservationSettings>(propSettings ?? DEFAULT_SETTINGS);
   const [mode, setMode] = useState<'book' | 'lookup'>('book');
 
+  const bookableBranches = useMemo(
+    () => getBookableBranches(settings, branches),
+    [settings, branches],
+  );
+
+  const [branchId, setBranchId] = useState<string>(() => {
+    const initialList = getBookableBranches(propSettings ?? DEFAULT_SETTINGS, branches);
+    if (defaultBranchId && initialList.some((b) => b.id === defaultBranchId)) return defaultBranchId;
+    return initialList[0]?.id || '';
+  });
+
+  useEffect(() => {
+    if (bookableBranches.length === 0) return;
+    if (!bookableBranches.some((b) => b.id === branchId)) {
+      const nextId =
+        defaultBranchId && bookableBranches.some((b) => b.id === defaultBranchId)
+          ? defaultBranchId
+          : bookableBranches[0].id;
+      setBranchId(nextId);
+    }
+  }, [bookableBranches, branchId, defaultBranchId]);
+
+  const effectiveSettings = useMemo(
+    () => resolveEffectiveReservationSettings(settings, branchId),
+    [settings, branchId],
+  );
+
   const initialDefaultTime = useMemo(
     () =>
       computeDefaultBookingTime(
-        (propSettings ?? DEFAULT_SETTINGS).bookingOpenTime,
-        (propSettings ?? DEFAULT_SETTINGS).bookingCloseTime,
+        effectiveSettings.bookingOpenTime,
+        effectiveSettings.bookingCloseTime,
       ),
-    [propSettings],
+    [effectiveSettings.bookingOpenTime, effectiveSettings.bookingCloseTime],
   );
 
-  const [branchId, setBranchId] = useState<string>(defaultBranchId || branches[0]?.id || '');
   const activeBranchObj = useMemo(
-    () => branches.find((b) => b.id === branchId) ?? branches[0],
-    [branches, branchId],
+    () => bookableBranches.find((b) => b.id === branchId) ?? bookableBranches[0] ?? branches[0],
+    [bookableBranches, branches, branchId],
   );
   const activeBranchTz = activeBranchObj?.timezone || 'Europe/Moscow';
   const branchTodayIso = useMemo(() => getZonedDateParts(activeBranchTz).isoDate, [activeBranchTz]);
@@ -340,15 +358,31 @@ export function TableBookingModal({
     };
   }, [opened, propSettings]);
 
+  // Sync branch-specific duration and maxGuests when switching branch
+  useEffect(() => {
+    setDurationMinutes((prev) =>
+      effectiveSettings.durationOptions.includes(prev) ? prev : effectiveSettings.defaultDurationMinutes,
+    );
+    setPartySize((prev) => Math.min(effectiveSettings.maxGuests || 12, Math.max(1, prev)));
+  }, [effectiveSettings.durationOptions, effectiveSettings.defaultDurationMinutes, effectiveSettings.maxGuests]);
+
   // Initialize defaults once on open (without flickering or resetting user edits)
   useEffect(() => {
     if (!opened) return;
-    if (!branchId && (defaultBranchId || branches[0]?.id)) {
-      setBranchId(defaultBranchId || branches[0]?.id || '');
+    if (!branchId && bookableBranches[0]?.id) {
+      const preferred =
+        defaultBranchId && bookableBranches.some((b) => b.id === defaultBranchId)
+          ? defaultBranchId
+          : bookableBranches[0].id;
+      setBranchId(preferred);
     }
     if (!guestName && initialGuestName) setGuestName(initialGuestName);
     if (!guestPhone && initialGuestPhone) setGuestPhone(initialGuestPhone);
-    const defT = computeDefaultBookingTime(settings.bookingOpenTime, settings.bookingCloseTime, activeBranchTz);
+    const defT = computeDefaultBookingTime(
+      effectiveSettings.bookingOpenTime,
+      effectiveSettings.bookingCloseTime,
+      activeBranchTz,
+    );
     setSelectedHour(defT.h);
     setSelectedMinute(defT.m);
     setDraftHour(defT.h);
@@ -364,32 +398,38 @@ export function TableBookingModal({
   const selectedTime = `${String(selectedHour).padStart(2, '0')}:${String(selectedMinute).padStart(2, '0')}`;
 
   const openBounds = useMemo(() => {
-    const o = parseHHMM(settings.bookingOpenTime || '10:00');
-    const c = parseHHMM(settings.bookingCloseTime || '22:30');
+    const o = parseHHMM(effectiveSettings.bookingOpenTime || '10:00');
+    const c = parseHHMM(effectiveSettings.bookingCloseTime || '22:30');
     const minH = Math.max(0, Math.min(23, o.h));
     const maxH = Math.max(minH, Math.min(23, c.h));
     const hours: number[] = [];
     for (let h = minH; h <= maxH; h++) hours.push(h);
     return { hours, minutes: [0, 15, 30, 45] };
-  }, [settings.bookingOpenTime, settings.bookingCloseTime]);
+  }, [effectiveSettings.bookingOpenTime, effectiveSettings.bookingCloseTime]);
 
   const isDateDisabled = useCallback(
     (iso: string): boolean => {
       if (iso < branchTodayIso) return true;
       const maxDate = new Date();
-      maxDate.setDate(maxDate.getDate() + (settings.maxDaysAhead || 30));
+      maxDate.setDate(maxDate.getDate() + (effectiveSettings.maxDaysAhead || 30));
       const maxIso = getZonedDateParts(activeBranchTz, maxDate).isoDate;
       if (iso > maxIso) return true;
-      if (settings.blackoutDates.includes(iso)) return true;
+      if (effectiveSettings.blackoutDates.includes(iso)) return true;
       const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
       if (m) {
         const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
         const wd = d.getDay() === 0 ? 7 : d.getDay(); // 1=Mon..7=Sun
-        if (settings.disabledWeekdays.includes(wd)) return true;
+        if (effectiveSettings.disabledWeekdays.includes(wd)) return true;
       }
       return false;
     },
-    [branchTodayIso, activeBranchTz, settings.maxDaysAhead, settings.blackoutDates, settings.disabledWeekdays],
+    [
+      branchTodayIso,
+      activeBranchTz,
+      effectiveSettings.maxDaysAhead,
+      effectiveSettings.blackoutDates,
+      effectiveSettings.disabledWeekdays,
+    ],
   );
 
   // Silent background availability check — NEVER unmounts or flickers form!
@@ -774,7 +814,7 @@ export function TableBookingModal({
                   allowDeselect={false}
                   value={branchId}
                   onChange={(v) => v && setBranchId(v)}
-                  data={branches.map((b) => ({
+                  data={bookableBranches.map((b) => ({
                     value: b.id,
                     label: `${b.name} — ${b.address}`,
                   }))}
@@ -887,7 +927,7 @@ export function TableBookingModal({
                                 ? `1.5px solid ${palette.accent}`
                                 : `1px solid ${selected ? palette.accent : palette.border}`,
                               opacity: disabled ? 0.35 : 1,
-                              textDecoration: disabled && settings.blackoutDates.includes(iso) ? 'line-through' : 'none',
+                              textDecoration: disabled && effectiveSettings.blackoutDates.includes(iso) ? 'line-through' : 'none',
                             }}
                           >
                             {day}
@@ -923,7 +963,7 @@ export function TableBookingModal({
                     </span>
                     <button
                       type="button"
-                      onClick={() => setPartySize((n) => Math.min(settings.maxGuests || 12, n + 1))}
+                      onClick={() => setPartySize((n) => Math.min(effectiveSettings.maxGuests || 12, n + 1))}
                       className="flex h-8 w-8 items-center justify-center rounded-xl text-base font-bold"
                       style={{ backgroundColor: palette.surfaceMuted, color: palette.heading }}
                     >
@@ -942,7 +982,7 @@ export function TableBookingModal({
                     allowDeselect={false}
                     value={String(durationMinutes)}
                     onChange={(v) => v && setDurationMinutes(Number(v))}
-                    data={settings.durationOptions.map((d) => ({
+                    data={effectiveSettings.durationOptions.map((d) => ({
                       value: String(d),
                       label: formatDurationRu(d),
                     }))}
@@ -1087,9 +1127,9 @@ export function TableBookingModal({
                 }}
               />
 
-              {settings.guestPolicyNote && (
+              {effectiveSettings.guestPolicyNote && (
                 <p className="text-[11px] leading-relaxed" style={{ color: palette.muted }}>
-                  {settings.guestPolicyNote}
+                  {effectiveSettings.guestPolicyNote}
                 </p>
               )}
 

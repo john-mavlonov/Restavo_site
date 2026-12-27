@@ -91,6 +91,7 @@ interface HistoryLoyaltyPageProps {
   initialReferralCode?: string;
   initialSection?: string;
   initialOrdersTab?: 'orders' | 'bookings';
+  reservationsEnabled?: boolean;
 }
 
 type ProfileSectionKey =
@@ -148,6 +149,7 @@ export function HistoryLoyaltyPage({
   initialReferralCode,
   initialSection,
   initialOrdersTab,
+  reservationsEnabled = true,
 }: HistoryLoyaltyPageProps) {
   const [phone, setPhone] = useState(initialPhone);
   const [name, setName] = useState(initialName);
@@ -173,15 +175,17 @@ export function HistoryLoyaltyPage({
   const [confirmDeleteAddrId, setConfirmDeleteAddrId] = useState<string | null>(null);
   const [deletingAddrId, setDeletingAddrId] = useState<string | null>(null);
 
+  const effectiveOrdersTab: 'orders' | 'bookings' = reservationsEnabled ? ordersTab : 'orders';
+
   useEffect(() => {
     if (initialSection) {
       setSection(initialSection as ProfileSectionKey);
     }
     if (initialOrdersTab) {
-      setOrdersTab(initialOrdersTab);
+      setOrdersTab(reservationsEnabled ? initialOrdersTab : 'orders');
     }
     setBookingHistory(readBookingHistory());
-  }, [initialSection, initialOrdersTab]);
+  }, [initialSection, initialOrdersTab, reservationsEnabled]);
 
   const handleRefreshBooking = async (item: StoredBookingHistoryItem) => {
     setBookingActionCode(item.confirmationCode);
@@ -393,9 +397,9 @@ export function HistoryLoyaltyPage({
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-bold sm:text-lg" style={{ color: palette.heading }}>
-            Заказы и бронирования
+            {reservationsEnabled ? 'Заказы и бронирования' : 'Мои заказы'}
           </h2>
-          {ordersTab === 'orders' && guestProfile && (
+          {effectiveOrdersTab === 'orders' && guestProfile && (
             <button
               type="button"
               onClick={handleRefresh}
@@ -413,41 +417,43 @@ export function HistoryLoyaltyPage({
           )}
         </div>
 
-        {/* Two tabs: История заказов / История бронирований */}
-        <div
-          className="grid grid-cols-2 gap-1.5 rounded-2xl p-1.5"
-          style={{ backgroundColor: palette.surfaceMuted, border: `1px solid ${palette.border}` }}
-        >
-          <button
-            type="button"
-            onClick={() => setOrdersTab('orders')}
-            className="h-10 cursor-pointer rounded-xl text-xs font-bold transition-all focus:outline-none focus-visible:ring-2"
-            style={{
-              backgroundColor: ordersTab === 'orders' ? palette.accent : 'transparent',
-              color: ordersTab === 'orders' ? palette.accentText : palette.muted,
-              boxShadow: ordersTab === 'orders' ? '0 2px 8px rgba(0, 0, 0, 0.12)' : undefined,
-            }}
+        {/* Two tabs: История заказов / История бронирований (shown only when reservations are enabled) */}
+        {reservationsEnabled && (
+          <div
+            className="grid grid-cols-2 gap-1.5 rounded-2xl p-1.5"
+            style={{ backgroundColor: palette.surfaceMuted, border: `1px solid ${palette.border}` }}
           >
-            История заказов ({ordersList.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setBookingHistory(readBookingHistory());
-              setOrdersTab('bookings');
-            }}
-            className="h-10 cursor-pointer rounded-xl text-xs font-bold transition-all focus:outline-none focus-visible:ring-2"
-            style={{
-              backgroundColor: ordersTab === 'bookings' ? palette.accent : 'transparent',
-              color: ordersTab === 'bookings' ? palette.accentText : palette.muted,
-              boxShadow: ordersTab === 'bookings' ? '0 2px 8px rgba(0, 0, 0, 0.12)' : undefined,
-            }}
-          >
-            История бронирований ({bookingHistory.length})
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => setOrdersTab('orders')}
+              className="h-10 cursor-pointer rounded-xl text-xs font-bold transition-all focus:outline-none focus-visible:ring-2"
+              style={{
+                backgroundColor: effectiveOrdersTab === 'orders' ? palette.accent : 'transparent',
+                color: effectiveOrdersTab === 'orders' ? palette.accentText : palette.muted,
+                boxShadow: effectiveOrdersTab === 'orders' ? '0 2px 8px rgba(0, 0, 0, 0.12)' : undefined,
+              }}
+            >
+              История заказов ({ordersList.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setBookingHistory(readBookingHistory());
+                setOrdersTab('bookings');
+              }}
+              className="h-10 cursor-pointer rounded-xl text-xs font-bold transition-all focus:outline-none focus-visible:ring-2"
+              style={{
+                backgroundColor: effectiveOrdersTab === 'bookings' ? palette.accent : 'transparent',
+                color: effectiveOrdersTab === 'bookings' ? palette.accentText : palette.muted,
+                boxShadow: effectiveOrdersTab === 'bookings' ? '0 2px 8px rgba(0, 0, 0, 0.12)' : undefined,
+              }}
+            >
+              История бронирований ({bookingHistory.length})
+            </button>
+          </div>
+        )}
 
-        {ordersTab === 'orders' ? (
+        {effectiveOrdersTab === 'orders' ? (
           ordersList.length === 0 ? (
             <div
               className="p-8 text-center text-xs sm:text-sm"
@@ -1539,16 +1545,22 @@ export function HistoryLoyaltyPage({
                   {renderRow({
                     key: 'orders',
                     icon: <Bag4Icon size={18} />,
-                    title: 'Заказы и бронирования',
-                    subtitle: guestProfile.orders.length || bookingHistory.length
-                      ? `Заказов: ${guestProfile.orders.length} · Броней: ${bookingHistory.length}`
-                      : 'История заказов и бронирований столов',
+                    title: reservationsEnabled ? 'Заказы и бронирования' : 'Заказы',
+                    subtitle: reservationsEnabled
+                      ? guestProfile.orders.length || bookingHistory.length
+                        ? `Заказов: ${guestProfile.orders.length} · Броней: ${bookingHistory.length}`
+                        : 'История заказов и бронирований столов'
+                      : guestProfile.orders.length
+                        ? `Заказов: ${guestProfile.orders.length}`
+                        : 'История ваших заказов',
                     trailing: (
                       <span
                         className="font-mono-tabular rounded-full px-2 py-0.5 text-[11px] font-bold"
                         style={{ backgroundColor: palette.surfaceMuted, color: palette.heading }}
                       >
-                        {guestProfile.orders.length + bookingHistory.length}
+                        {reservationsEnabled
+                          ? guestProfile.orders.length + bookingHistory.length
+                          : guestProfile.orders.length}
                       </span>
                     ),
                     onClick: () => setSection('orders'),
@@ -1660,12 +1672,14 @@ export function HistoryLoyaltyPage({
                   renderRow({
                     key: 'guest_orders_bookings',
                     icon: <Bag4Icon size={18} />,
-                    title: 'Заказы и бронирования',
-                    subtitle: bookingHistory.length > 0
-                      ? `Бронирований: ${bookingHistory.length}`
-                      : 'История заказов и броней столиков',
+                    title: reservationsEnabled ? 'Заказы и бронирования' : 'Заказы',
+                    subtitle: reservationsEnabled
+                      ? bookingHistory.length > 0
+                        ? `Бронирований: ${bookingHistory.length}`
+                        : 'История заказов и броней столиков'
+                      : 'История ваших заказов',
                     trailing:
-                      bookingHistory.length > 0 ? (
+                      reservationsEnabled && bookingHistory.length > 0 ? (
                         <span
                           className="font-mono-tabular rounded-full px-2 py-0.5 text-[11px] font-bold"
                           style={{ backgroundColor: palette.surfaceMuted, color: palette.heading }}
@@ -1674,7 +1688,7 @@ export function HistoryLoyaltyPage({
                         </span>
                       ) : undefined,
                     onClick: () => {
-                      setOrdersTab('bookings');
+                      setOrdersTab(reservationsEnabled ? 'bookings' : 'orders');
                       setSection('orders');
                     },
                   })}

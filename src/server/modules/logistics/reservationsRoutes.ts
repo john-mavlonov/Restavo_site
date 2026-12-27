@@ -26,7 +26,8 @@ import {
 import { sanitizeString } from '../../core/sanitize.ts';
 import { parseZodOrRespond } from '../../core/validation.ts';
 import { getAppSetting, getDb, setAppSetting } from '../../db.ts';
-import type { ReservationSettings } from '../../../types/domain.ts';
+import type { BranchReservationOverride, ReservationSettings } from '../../../types/domain.ts';
+import { resolveEffectiveReservationSettings } from '../../../utils/reservationSettings.ts';
 import { sseHub } from '../../sseHub.ts';
 
 const PUBLIC_BOOKING_RATE_WINDOW_MS = 60_000;
@@ -111,6 +112,59 @@ function normalizeReservationSettings(raw: Partial<ReservationSettings> | null |
         ),
       ).sort((a, b) => a - b)
     : [];
+  const normalizedOverrides: Record<string, BranchReservationOverride> = {};
+  if (raw?.branchOverrides && typeof raw.branchOverrides === 'object') {
+    for (const [bId, ov] of Object.entries(raw.branchOverrides)) {
+      const cleanId = String(bId || '').trim();
+      if (!cleanId || !ov || typeof ov !== 'object') continue;
+      const entry: BranchReservationOverride = {};
+      if (typeof ov.enabled === 'boolean') entry.enabled = ov.enabled;
+      if (Array.isArray(ov.durationOptions)) {
+        const d = Array.from(
+          new Set(
+            ov.durationOptions
+              .map((n) => Math.round(Number(n)))
+              .filter((n) => Number.isFinite(n) && n >= 15 && n <= 480),
+          ),
+        ).sort((a, b) => a - b);
+        if (d.length > 0) entry.durationOptions = d;
+      }
+      if (typeof ov.defaultDurationMinutes === 'number' && Number.isFinite(ov.defaultDurationMinutes)) {
+        entry.defaultDurationMinutes = Math.max(15, Math.min(480, Math.round(ov.defaultDurationMinutes)));
+      }
+      if (Array.isArray(ov.blackoutDates)) {
+        entry.blackoutDates = Array.from(
+          new Set(ov.blackoutDates.filter((d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d))),
+        ).sort();
+      }
+      if (Array.isArray(ov.disabledWeekdays)) {
+        entry.disabledWeekdays = Array.from(
+          new Set(ov.disabledWeekdays.map((n) => Number(n)).filter((n) => Number.isInteger(n) && n >= 1 && n <= 7)),
+        ).sort((a, b) => a - b);
+      }
+      if (typeof ov.maxGuests === 'number' && Number.isFinite(ov.maxGuests)) {
+        entry.maxGuests = Math.max(1, Math.min(50, Math.round(ov.maxGuests)));
+      }
+      if (typeof ov.maxDaysAhead === 'number' && Number.isFinite(ov.maxDaysAhead)) {
+        entry.maxDaysAhead = Math.max(1, Math.min(90, Math.round(ov.maxDaysAhead)));
+      }
+      if (typeof ov.minLeadMinutes === 'number' && Number.isFinite(ov.minLeadMinutes)) {
+        entry.minLeadMinutes = Math.max(0, Math.min(1440, Math.round(ov.minLeadMinutes)));
+      }
+      if (typeof ov.bookingOpenTime === 'string' && /^\d{2}:\d{2}$/.test(ov.bookingOpenTime)) {
+        entry.bookingOpenTime = ov.bookingOpenTime;
+      }
+      if (typeof ov.bookingCloseTime === 'string' && /^\d{2}:\d{2}$/.test(ov.bookingCloseTime)) {
+        entry.bookingCloseTime = ov.bookingCloseTime;
+      }
+      if (typeof ov.autoConfirm === 'boolean') entry.autoConfirm = ov.autoConfirm;
+      if (typeof ov.guestPolicyNote === 'string') entry.guestPolicyNote = ov.guestPolicyNote.slice(0, 400);
+      if (Object.keys(entry).length > 0) {
+        normalizedOverrides[cleanId] = entry;
+      }
+    }
+  }
+
   return {
     enabled: base.enabled !== false,
     durationOptions: safeDurations,
@@ -124,6 +178,7 @@ function normalizeReservationSettings(raw: Partial<ReservationSettings> | null |
     bookingCloseTime: /^\d{2}:\d{2}$/.test(String(base.bookingCloseTime || '')) ? String(base.bookingCloseTime) : '22:30',
     autoConfirm: base.autoConfirm !== false,
     guestPolicyNote: String(base.guestPolicyNote ?? '').slice(0, 400),
+    branchOverrides: Object.keys(normalizedOverrides).length > 0 ? normalizedOverrides : undefined,
   };
 }
 
@@ -221,6 +276,25 @@ export function registerReservationsRoutes(app: Express): void {
       );
 
       const db = await getDb();
+      const rawSettings = await getAppSetting<Partial<ReservationSettings>>(
+        db,
+        'reservation_settings',
+        DEFAULT_RESERVATION_SETTINGS,
+      );
+      const effectiveSettings = resolveEffectiveReservationSettings(
+        normalizeReservationSettings(rawSettings),
+        branchId,
+      );
+      if (!effectiveSettings.enabled) {
+        sendApiError(req, res, {
+          status: 403,
+          code: 'RESERVATIONS_DISABLED',
+          category: 'forbidden',
+          message: 'Бронирование столиков временно отключено.',
+        });
+        return;
+      }
+
       const availability = await checkTableAvailability(db, {
         branchId,
         date: rawDate,
@@ -267,9 +341,60 @@ export function registerReservationsRoutes(app: Express): void {
       if (!parsed.ok) return;
 
       const db = await getDb();
+      const rawSettings = await getAppSetting<Partial<ReservationSettings>>(
+        db,
+        'reservation_settings',
+        DEFAULT_RESERVATION_SETTINGS,
+      );
+      const effectiveSettings = resolveEffectiveReservationSettings(
+        normalizeReservationSettings(rawSettings),
+        parsed.data.branchId,
+      );
+      if (!effectiveSettings.enabled) {
+        sendApiError(req, res, {
+          status: 403,
+          code: 'RESERVATIONS_DISABLED',
+          category: 'forbidden',
+          message: 'Бронирование столиков временно отключено.',
+        });
+        return;
+      }
+      if (parsed.data.partySize > effectiveSettings.maxGuests) {
+        sendApiError(req, res, {
+          status: 422,
+          code: 'MAX_GUESTS_EXCEEDED',
+          category: 'validation',
+          message: `Максимум гостей для онлайн-брони в этом филиале: ${effectiveSettings.maxGuests}.`,
+        });
+        return;
+      }
+      if (effectiveSettings.blackoutDates.includes(parsed.data.reservationDate)) {
+        sendApiError(req, res, {
+          status: 422,
+          code: 'RESERVATION_DATE_BLACKED_OUT',
+          category: 'validation',
+          message: 'На выбранную дату бронирование в этом филиале недоступно.',
+        });
+        return;
+      }
+      const dateMatch = parsed.data.reservationDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (dateMatch) {
+        const dt = new Date(Number(dateMatch[1]), Number(dateMatch[2]) - 1, Number(dateMatch[3]));
+        const wd = dt.getDay() === 0 ? 7 : dt.getDay();
+        if (effectiveSettings.disabledWeekdays.includes(wd)) {
+          sendApiError(req, res, {
+            status: 422,
+            code: 'RESERVATION_WEEKDAY_DISABLED',
+            category: 'validation',
+            message: 'В выбранный день недели бронирование в этом филиале недоступно.',
+          });
+          return;
+        }
+      }
+
       const out = await createReservation(db, parsed.data, {
         source: 'storefront',
-        initialStatus: 'pending',
+        initialStatus: effectiveSettings.autoConfirm ? 'confirmed' : 'pending',
         actorName: 'Онлайн-витрина',
       });
 

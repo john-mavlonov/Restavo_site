@@ -58,6 +58,7 @@ import { ProductDetailPage } from './ProductDetailPage';
 import { CartCheckoutDrawer, type CartBranchConflict } from './CartCheckoutDrawer';
 import { StorefrontBottomNav } from './StorefrontBottomNav';
 import { HistoryLoyaltyPage } from './HistoryLoyaltyPage';
+import { isReservationsEffectivelyEnabled } from '../../utils/reservationSettings';
 import { AddressAutocompleteInput } from './AddressAutocompleteInput';
 import { UnifiedAddressModal, type UnifiedAddressFormValues } from './UnifiedAddressModal';
 import { TableBookingModal } from './TableBookingModal';
@@ -686,6 +687,17 @@ export function PublicStorefrontPage() {
       cancelled = true;
     };
   }, []);
+
+  const reservationsEnabled = useMemo(
+    () => isReservationsEffectivelyEnabled(reservationSettings, branches),
+    [reservationSettings, branches],
+  );
+
+  useEffect(() => {
+    if (!reservationsEnabled && bookingModalOpen) {
+      setBookingModalOpen(false);
+    }
+  }, [reservationsEnabled, bookingModalOpen]);
 
   const openCartAdaptive = useCallback(() => {
     if (typeof window !== 'undefined' && window.innerWidth < 1024) {
@@ -2499,7 +2511,7 @@ export function PublicStorefrontPage() {
 
             {/* Right: Compact Booking ("Бронь") + Theme Toggle + Cart */}
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-              {branches.length > 0 && reservationSettings?.enabled !== false && (
+              {branches.length > 0 && reservationsEnabled && (
                 <button
                   type="button"
                   onClick={() => setBookingModalOpen(true)}
@@ -3130,6 +3142,7 @@ export function PublicStorefrontPage() {
               }}
               onDeleteSavedAddress={handleDeleteSavedAddressRecord}
               onOpenCart={openCartAdaptive}
+              reservationsEnabled={reservationsEnabled}
               onApplyPromoCode={(code) => {
                 setPromoCode(code);
                 openCartAdaptive();
@@ -3487,7 +3500,11 @@ export function PublicStorefrontPage() {
                 if (action === 'promos') {
                   navigateStore({ kind: 'promos' });
                 } else if (action === 'booking') {
-                  setBookingModalOpen(true);
+                  if (reservationsEnabled) {
+                    setBookingModalOpen(true);
+                  } else {
+                    navigateStore({ kind: 'catalog' });
+                  }
                 } else if (action === 'custom' && activeBanner?.ctaUrl?.trim()) {
                   const target = activeBanner.ctaUrl.trim();
                   if (/^https?:\/\//i.test(target)) {
@@ -4356,20 +4373,22 @@ export function PublicStorefrontPage() {
         )}
 
         {/* CHAPTER 25: ONLINE TABLE BOOKING MODAL */}
-        <TableBookingModal
-          opened={bookingModalOpen}
-          onClose={() => setBookingModalOpen(false)}
-          branches={branches}
-          defaultBranchId={effectiveBranchId}
-          initialGuestName={guestName}
-          initialGuestPhone={guestPhone}
-          palette={palette}
-          reservationSettings={reservationSettings}
-          onOpenAllBookings={() => {
-            setBookingModalOpen(false);
-            navigateStore({ kind: 'profile', section: 'orders', ordersTab: 'bookings' });
-          }}
-        />
+        {reservationsEnabled && (
+          <TableBookingModal
+            opened={bookingModalOpen}
+            onClose={() => setBookingModalOpen(false)}
+            branches={branches}
+            defaultBranchId={effectiveBranchId}
+            initialGuestName={guestName}
+            initialGuestPhone={guestPhone}
+            palette={palette}
+            reservationSettings={reservationSettings}
+            onOpenAllBookings={() => {
+              setBookingModalOpen(false);
+              navigateStore({ kind: 'profile', section: 'orders', ordersTab: 'bookings' });
+            }}
+          />
+        )}
       </div>
     </MantineProvider>
     </IconScope>

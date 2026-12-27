@@ -3,7 +3,12 @@ import { Modal, Switch } from '@mantine/core';
 import { apiV1 } from '../../api/client';
 import { usePlatform } from '../../context/PlatformContext';
 import { useUnsavedChanges } from '../../context/UnsavedChangesContext';
-import type { ReservationSettings } from '../../types/domain';
+import type { BranchReservationOverride, ReservationSettings } from '../../types/domain';
+import {
+  FALLBACK_RESERVATION_SETTINGS,
+  getBookableBranches,
+  resolveEffectiveReservationSettings,
+} from '../../utils/reservationSettings';
 import { ReservationsHostessPanel } from '../branches/ReservationsHostessPanel';
 import { TimeWheelInput } from '../ui/TimeWheelInput';
 import { ThemedSelect } from '../ui/ThemedSelect';
@@ -17,20 +22,7 @@ import {
 } from '../icons/SolarIcons';
 import { notifyError } from '../../utils/toastBus';
 
-const DEFAULT_SETTINGS: ReservationSettings = {
-  enabled: true,
-  durationOptions: [60, 90, 120, 180],
-  defaultDurationMinutes: 120,
-  blackoutDates: [],
-  disabledWeekdays: [],
-  maxGuests: 12,
-  maxDaysAhead: 30,
-  minLeadMinutes: 30,
-  bookingOpenTime: '10:00',
-  bookingCloseTime: '22:30',
-  autoConfirm: true,
-  guestPolicyNote: 'Стол удерживается 15 минут с момента начала брони.',
-};
+const DEFAULT_SETTINGS: ReservationSettings = FALLBACK_RESERVATION_SETTINGS;
 
 const WEEKDAYS = [
   { id: 1, short: 'Пн' },
@@ -72,11 +64,47 @@ function toIsoDate(year: number, month0: number, day: number): string {
 export function ReservationsView() {
   const { branches, notifySuccess } = usePlatform();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsScope, setSettingsScope] = useState<'global' | string>('global');
   const [settings, setSettings] = useState<ReservationSettings>(DEFAULT_SETTINGS);
   const [savedSettings, setSavedSettings] = useState<ReservationSettings>(DEFAULT_SETTINGS);
   const [loadingSettings, setLoadingSettings] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
   const [newDurationInput, setNewDurationInput] = useState('');
+
+  const isBranchScope = settingsScope !== 'global';
+  const activeBranchOverride = isBranchScope ? settings.branchOverrides?.[settingsScope] : undefined;
+  const hasBranchCustomOverride = Boolean(activeBranchOverride && Object.keys(activeBranchOverride).length > 0);
+  const viewSettings = useMemo(
+    () => (isBranchScope ? resolveEffectiveReservationSettings(settings, settingsScope) : settings),
+    [isBranchScope, settings, settingsScope],
+  );
+  const bookableBranchesCount = useMemo(() => getBookableBranches(settings, branches).length, [settings, branches]);
+
+  const patchScopedSettings = useCallback(
+    (patch: Partial<BranchReservationOverride>) => {
+      if (!isBranchScope) {
+        setSettings((s) => ({ ...s, ...patch }));
+        return;
+      }
+      setSettings((s) => {
+        const nextOverrides = { ...(s.branchOverrides ?? {}) };
+        const prevBranch = nextOverrides[settingsScope] ?? {};
+        nextOverrides[settingsScope] = { ...prevBranch, ...patch };
+        return { ...s, branchOverrides: nextOverrides };
+      });
+    },
+    [isBranchScope, settingsScope],
+  );
+
+  const resetBranchOverride = useCallback(() => {
+    if (!isBranchScope) return;
+    setSettings((s) => {
+      if (!s.branchOverrides?.[settingsScope]) return s;
+      const nextOverrides = { ...s.branchOverrides };
+      delete nextOverrides[settingsScope];
+      return { ...s, branchOverrides: nextOverrides };
+    });
+  }, [isBranchScope, settingsScope]);
   const isResSettingsDirty = useMemo(
     () => settingsOpen && !loadingSettings && JSON.stringify(settings) !== JSON.stringify(savedSettings),
     [settingsOpen, loadingSettings, settings, savedSettings],
@@ -127,41 +155,42 @@ export function ReservationsView() {
       notifyError('Укажите длительность от 15 до 480 минут');
       return;
     }
-    if (settings.durationOptions.includes(num)) {
+    if (viewSettings.durationOptions.includes(num)) {
       setNewDurationInput('');
       return;
     }
-    const next = [...settings.durationOptions, num].sort((a, b) => a - b);
-    setSettings((s) => ({ ...s, durationOptions: next }));
+    const next = [...viewSettings.durationOptions, num].sort((a, b) => a - b);
+    patchScopedSettings({ durationOptions: next });
     setNewDurationInput('');
   };
 
   const removeDuration = (min: number) => {
-    if (settings.durationOptions.length <= 1) return;
-    const next = settings.durationOptions.filter((d) => d !== min);
-    setSettings((s) => ({
-      ...s,
+    if (viewSettings.durationOptions.length <= 1) return;
+    const next = viewSettings.durationOptions.filter((d) => d !== min);
+    patchScopedSettings({
       durationOptions: next,
-      defaultDurationMinutes: next.includes(s.defaultDurationMinutes) ? s.defaultDurationMinutes : next[0],
-    }));
+      defaultDurationMinutes: next.includes(viewSettings.defaultDurationMinutes)
+        ? viewSettings.defaultDurationMinutes
+        : next[0],
+    });
   };
 
   const toggleWeekday = (wd: number) => {
-    setSettings((s) => ({
-      ...s,
-      disabledWeekdays: s.disabledWeekdays.includes(wd)
-        ? s.disabledWeekdays.filter((d) => d !== wd)
-        : [...s.disabledWeekdays, wd].sort((a, b) => a - b),
-    }));
+    const current = viewSettings.disabledWeekdays;
+    patchScopedSettings({
+      disabledWeekdays: current.includes(wd)
+        ? current.filter((d) => d !== wd)
+        : [...current, wd].sort((a, b) => a - b),
+    });
   };
 
   const toggleBlackoutDate = (iso: string) => {
-    setSettings((s) => ({
-      ...s,
-      blackoutDates: s.blackoutDates.includes(iso)
-        ? s.blackoutDates.filter((d) => d !== iso)
-        : [...s.blackoutDates, iso].sort(),
-    }));
+    const current = viewSettings.blackoutDates;
+    patchScopedSettings({
+      blackoutDates: current.includes(iso)
+        ? current.filter((d) => d !== iso)
+        : [...current, iso].sort(),
+    });
   };
 
   const calendarCells = useMemo(() => {
@@ -203,11 +232,18 @@ export function ReservationsView() {
             <span
               className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
               style={{
-                backgroundColor: settings.enabled ? 'rgba(16,185,129,0.14)' : 'rgba(239,68,68,0.14)',
-                color: settings.enabled ? '#059669' : '#DC2626',
+                backgroundColor:
+                  settings.enabled && bookableBranchesCount > 0
+                    ? 'rgba(16,185,129,0.14)'
+                    : 'rgba(239,68,68,0.14)',
+                color: settings.enabled && bookableBranchesCount > 0 ? '#059669' : '#DC2626',
               }}
             >
-              {settings.enabled ? 'Включено на сайте' : 'Отключено на сайте'}
+              {!settings.enabled || bookableBranchesCount === 0
+                ? 'Отключено на сайте'
+                : bookableBranchesCount < branches.length
+                  ? `Включено (${bookableBranchesCount} из ${branches.length} филиалов)`
+                  : 'Включено на сайте'}
             </span>
           </div>
           <p className="text-sm" style={{ color: 'var(--restavo-muted)' }}>
@@ -265,6 +301,73 @@ export function ReservationsView() {
           </div>
         ) : (
           <div className="space-y-5 pt-3">
+            {/* Scope switcher: Network-wide default vs Individual Branch override */}
+            <div
+              className="space-y-2.5 rounded-xl p-3.5"
+              style={{ backgroundColor: 'var(--restavo-section)', border: '1px solid var(--restavo-border)' }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold" style={{ color: 'var(--restavo-heading)' }}>
+                    Область настроек
+                  </div>
+                  <div className="text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
+                    Настройте общие правила сети или переопределите их для конкретного филиала
+                  </div>
+                </div>
+                {isBranchScope && hasBranchCustomOverride && (
+                  <button
+                    type="button"
+                    onClick={resetBranchOverride}
+                    className="rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-opacity hover:opacity-85"
+                    style={{
+                      backgroundColor: 'var(--restavo-surface)',
+                      border: '1px solid var(--restavo-border)',
+                      color: 'var(--restavo-accent)',
+                    }}
+                  >
+                    Сбросить к общим
+                  </button>
+                )}
+              </div>
+
+              <ThemedSelect
+                size="sm"
+                allowDeselect={false}
+                value={settingsScope}
+                onChange={(val) => val && setSettingsScope(val)}
+                data={[
+                  { value: 'global', label: 'Общие настройки сети (по умолчанию для всех филиалов)' },
+                  ...branches.map((b) => {
+                    const ov = settings.branchOverrides?.[b.id];
+                    const hasOv = Boolean(ov && Object.keys(ov).length > 0);
+                    const suffix =
+                      ov?.enabled === false
+                        ? ' — бронь отключена'
+                        : hasOv
+                          ? ' — свои настройки'
+                          : ' — по общим';
+                    return {
+                      value: b.id,
+                      label: `${b.name}${suffix}`,
+                    };
+                  }),
+                ]}
+              />
+
+              {isBranchScope && !settings.enabled && (
+                <div
+                  className="rounded-lg px-3 py-2 text-[11px] font-medium"
+                  style={{
+                    backgroundColor: 'rgba(239,68,68,0.12)',
+                    color: '#DC2626',
+                  }}
+                >
+                  Глобальное бронирование сейчас отключено в общих настройках сети — витрина скрывает бронь для всех филиалов.
+                </div>
+              )}
+            </div>
+
             {/* Master toggle + auto confirm */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div
@@ -273,15 +376,17 @@ export function ReservationsView() {
               >
                 <div>
                   <div className="text-xs font-bold" style={{ color: 'var(--restavo-heading)' }}>
-                    Бронирование на сайте
+                    {isBranchScope ? 'Бронирование в этом филиале' : 'Бронирование на сайте'}
                   </div>
                   <div className="text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
-                    Показывать кнопку «Забронировать стол»
+                    {isBranchScope
+                      ? 'Разрешить гостям бронировать столики в выбранном филиале'
+                      : 'Показывать кнопку «Бронь» и вкладку бронирований'}
                   </div>
                 </div>
                 <Switch
-                  checked={settings.enabled}
-                  onChange={(e) => setSettings((s) => ({ ...s, enabled: e.currentTarget.checked }))}
+                  checked={isBranchScope ? activeBranchOverride?.enabled !== false : settings.enabled}
+                  onChange={(e) => patchScopedSettings({ enabled: e.currentTarget.checked })}
                   color="indigo"
                 />
               </div>
@@ -299,8 +404,8 @@ export function ReservationsView() {
                   </div>
                 </div>
                 <Switch
-                  checked={settings.autoConfirm}
-                  onChange={(e) => setSettings((s) => ({ ...s, autoConfirm: e.currentTarget.checked }))}
+                  checked={viewSettings.autoConfirm}
+                  onChange={(e) => patchScopedSettings({ autoConfirm: e.currentTarget.checked })}
                   color="indigo"
                 />
               </div>
@@ -324,11 +429,11 @@ export function ReservationsView() {
                   <ThemedSelect
                     size="xs"
                     allowDeselect={false}
-                    value={String(settings.defaultDurationMinutes)}
+                    value={String(viewSettings.defaultDurationMinutes)}
                     onChange={(val) =>
-                      val && setSettings((s) => ({ ...s, defaultDurationMinutes: Number(val) }))
+                      val && patchScopedSettings({ defaultDurationMinutes: Number(val) })
                     }
-                    data={settings.durationOptions.map((d) => ({
+                    data={viewSettings.durationOptions.map((d) => ({
                       value: String(d),
                       label: `По умолч.: ${formatDurationRu(d)}`,
                     }))}
@@ -337,7 +442,7 @@ export function ReservationsView() {
               </div>
 
               <div className="flex flex-wrap gap-1.5">
-                {settings.durationOptions.map((min) => (
+                {viewSettings.durationOptions.map((min) => (
                   <span
                     key={min}
                     className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
@@ -348,7 +453,7 @@ export function ReservationsView() {
                     }}
                   >
                     <span>{formatDurationRu(min)} ({min} мин)</span>
-                    {settings.durationOptions.length > 1 && (
+                    {viewSettings.durationOptions.length > 1 && (
                       <button
                         type="button"
                         onClick={() => removeDuration(min)}
@@ -404,8 +509,8 @@ export function ReservationsView() {
                   Приём броней с
                 </label>
                 <TimeWheelInput
-                  value={settings.bookingOpenTime}
-                  onChange={(v) => setSettings((s) => ({ ...s, bookingOpenTime: v }))}
+                  value={viewSettings.bookingOpenTime}
+                  onChange={(v) => patchScopedSettings({ bookingOpenTime: v })}
                 />
               </div>
               <div>
@@ -413,8 +518,8 @@ export function ReservationsView() {
                   Приём броней до
                 </label>
                 <TimeWheelInput
-                  value={settings.bookingCloseTime}
-                  onChange={(v) => setSettings((s) => ({ ...s, bookingCloseTime: v }))}
+                  value={viewSettings.bookingCloseTime}
+                  onChange={(v) => patchScopedSettings({ bookingCloseTime: v })}
                 />
               </div>
               <div>
@@ -425,9 +530,9 @@ export function ReservationsView() {
                   type="number"
                   min={1}
                   max={50}
-                  value={settings.maxGuests}
+                  value={viewSettings.maxGuests}
                   onChange={(e) =>
-                    setSettings((s) => ({ ...s, maxGuests: Math.max(1, Number(e.target.value) || 1) }))
+                    patchScopedSettings({ maxGuests: Math.max(1, Number(e.target.value) || 1) })
                   }
                   className="font-mono-tabular h-10 w-full rounded-xl px-3 text-sm outline-none"
                   style={{
@@ -445,9 +550,11 @@ export function ReservationsView() {
                   type="number"
                   min={1}
                   max={90}
-                  value={settings.maxDaysAhead}
+                  value={viewSettings.maxDaysAhead}
                   onChange={(e) =>
-                    setSettings((s) => ({ ...s, maxDaysAhead: Math.max(1, Math.min(90, Number(e.target.value) || 30)) }))
+                    patchScopedSettings({
+                      maxDaysAhead: Math.max(1, Math.min(90, Number(e.target.value) || 30)),
+                    })
                   }
                   className="font-mono-tabular h-10 w-full rounded-xl px-3 text-sm outline-none"
                   style={{
@@ -466,7 +573,7 @@ export function ReservationsView() {
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {WEEKDAYS.map((wd) => {
-                  const isOff = settings.disabledWeekdays.includes(wd.id);
+                  const isOff = viewSettings.disabledWeekdays.includes(wd.id);
                   return (
                     <button
                       key={wd.id}
@@ -536,7 +643,7 @@ export function ReservationsView() {
                 {calendarCells.map((day, idx) => {
                   if (!day) return <div key={`empty-${idx}`} className="h-8" />;
                   const iso = toIsoDate(calYear, calMonth, day);
-                  const isBlackout = settings.blackoutDates.includes(iso);
+                  const isBlackout = viewSettings.blackoutDates.includes(iso);
                   return (
                     <button
                       key={iso}
@@ -556,14 +663,14 @@ export function ReservationsView() {
                 })}
               </div>
 
-              {settings.blackoutDates.length > 0 && (
+              {viewSettings.blackoutDates.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5 pt-1">
                   <span className="text-[11px] font-semibold" style={{ color: 'var(--restavo-muted)' }}>
-                    Закрыто дат: {settings.blackoutDates.length}
+                    Закрыто дат: {viewSettings.blackoutDates.length}
                   </span>
                   <button
                     type="button"
-                    onClick={() => setSettings((s) => ({ ...s, blackoutDates: [] }))}
+                    onClick={() => patchScopedSettings({ blackoutDates: [] })}
                     className="text-[11px] font-semibold underline"
                     style={{ color: 'var(--restavo-accent)' }}
                   >
@@ -580,8 +687,8 @@ export function ReservationsView() {
               </label>
               <textarea
                 rows={2}
-                value={settings.guestPolicyNote}
-                onChange={(e) => setSettings((s) => ({ ...s, guestPolicyNote: e.target.value }))}
+                value={viewSettings.guestPolicyNote}
+                onChange={(e) => patchScopedSettings({ guestPolicyNote: e.target.value })}
                 placeholder="Например: Стол удерживается 15 минут с начала брони..."
                 className="w-full rounded-xl p-3 text-xs outline-none"
                 style={{
