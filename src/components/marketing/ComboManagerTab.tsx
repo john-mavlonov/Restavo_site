@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { Drawer, Switch } from '@mantine/core';
 import {
   AddCircleIcon,
@@ -464,8 +465,7 @@ export function ComboManagerTab({
               <label className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                 Значение ({draft.pricingMode === 'percent_off' ? '%' : '₽'})
               </label>
-              <input
-                type="number"
+              <NumericInput
                 min={0}
                 value={draft.priceValue}
                 onChange={(e) => setDraft({ ...draft, priceValue: Number(e.target.value) || 0 })}

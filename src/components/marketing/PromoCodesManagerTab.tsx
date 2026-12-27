@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { Drawer, Switch } from '@mantine/core';
 import {
   AddCircleIcon,
@@ -18,6 +19,7 @@ import {
   UploadMinimalisticIcon,
 } from '../icons/SolarIcons';
 import { ThemedSelect } from '../ui/ThemedSelect';
+import { ThemedDatePicker } from '../ui/ThemedDatePicker';
 import { apiV1 } from '../../api/client';
 import type {
   PersonalOfferPolicyConfig,
@@ -511,9 +513,8 @@ export function PromoCodesManagerTab({
                   <label htmlFor="pc-count" className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                     Количество
                   </label>
-                  <input
+                  <NumericInput
                     id="pc-count"
-                    type="number"
                     min={1}
                     max={500}
                     value={batchCount}
@@ -530,9 +531,8 @@ export function PromoCodesManagerTab({
                   <label htmlFor="pc-len" className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                     Длина хвоста
                   </label>
-                  <input
+                  <NumericInput
                     id="pc-len"
-                    type="number"
                     min={4}
                     max={14}
                     value={batchLength}
@@ -553,9 +553,8 @@ export function PromoCodesManagerTab({
                 <label htmlFor="pc-max-uses" className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                   Лимит всего
                 </label>
-                <input
+                <NumericInput
                   id="pc-max-uses"
-                  type="number"
                   min={1}
                   value={maxUses}
                   onChange={(e) => setMaxUses(e.target.value)}
@@ -572,9 +571,8 @@ export function PromoCodesManagerTab({
                 <label htmlFor="pc-max-cust" className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                   На гостя
                 </label>
-                <input
+                <NumericInput
                   id="pc-max-cust"
-                  type="number"
                   min={1}
                   value={maxUsesPerCustomer}
                   onChange={(e) => setMaxUsesPerCustomer(e.target.value)}
@@ -591,17 +589,14 @@ export function PromoCodesManagerTab({
                 <label htmlFor="pc-expires" className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                   Истекает
                 </label>
-                <input
+                <ThemedDatePicker
                   id="pc-expires"
-                  type="date"
+                  aria-label="Срок действия промокода"
+                  size="xs"
+                  placeholder="Без срока"
                   value={expiresAt}
-                  onChange={(e) => setExpiresAt(e.target.value)}
-                  className="font-mono-tabular h-[34px] w-full rounded-xl px-2 text-xs outline-none"
-                  style={{
-                    backgroundColor: 'var(--restavo-section)',
-                    border: '1px solid var(--restavo-border)',
-                    color: 'var(--restavo-heading)',
-                  }}
+                  onChange={setExpiresAt}
+                  className="h-[34px] w-full"
                 />
               </div>
             </div>
@@ -751,9 +746,8 @@ export function PromoCodesManagerTab({
                   <label htmlFor="bd-before" className="mb-1 block text-[10.5px]" style={{ color: 'var(--restavo-muted)' }}>
                     Дней до ДР
                   </label>
-                  <input
+                  <NumericInput
                     id="bd-before"
-                    type="number"
                     min={0}
                     max={30}
                     value={policy.birthdayDaysBefore}
@@ -775,9 +769,8 @@ export function PromoCodesManagerTab({
                   <label htmlFor="bd-after" className="mb-1 block text-[10.5px]" style={{ color: 'var(--restavo-muted)' }}>
                     Дней после ДР
                   </label>
-                  <input
+                  <NumericInput
                     id="bd-after"
-                    type="number"
                     min={0}
                     max={30}
                     value={policy.birthdayDaysAfter}
@@ -799,9 +792,8 @@ export function PromoCodesManagerTab({
                   <label htmlFor="bd-lock" className="mb-1 block text-[10.5px]" style={{ color: 'var(--restavo-muted)' }}>
                     Блок смены (дн.)
                   </label>
-                  <input
+                  <NumericInput
                     id="bd-lock"
-                    type="number"
                     min={30}
                     max={365}
                     value={policy.birthdayLockDaysAfterClaim}

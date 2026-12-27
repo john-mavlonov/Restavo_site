@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { Drawer, Switch } from '@mantine/core';
 import {
   AddCircleIcon,
@@ -823,8 +824,7 @@ export function MarketingView() {
               <span className="font-semibold" style={{ color: 'var(--restavo-heading)' }}>
                 Глобальная защита маржи (потолок скидки в чеке):
               </span>
-              <input
-                type="number"
+              <NumericInput
                 min={5}
                 max={80}
                 value={brandSettings.maxDiscountCapPercent}
@@ -1144,9 +1144,8 @@ export function MarketingView() {
                   <label htmlFor={`rfm-${f.key}`} className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                     {f.label}
                   </label>
-                  <input
+                  <NumericInput
                     id={`rfm-${f.key}`}
-                    type="number"
                     value={draftThresholds[f.key as keyof typeof draftThresholds]}
                     onChange={(e) =>
                       setDraftThresholds((prev) => ({ ...prev, [f.key]: Math.max(1, Number(e.target.value)) }))
@@ -1478,9 +1477,8 @@ export function MarketingView() {
                   Бюджет (₽) / Окно (дн.)
                 </label>
                 <div className="grid grid-cols-2 gap-1">
-                  <input
+                  <NumericInput
                     id="camp-budget"
-                    type="number"
                     min={0}
                     value={campBudgetRub}
                     onChange={(e) => setCampBudgetRub(Math.max(0, Number(e.target.value) || 0))}
@@ -1492,8 +1490,7 @@ export function MarketingView() {
                       color: 'var(--restavo-heading)',
                     }}
                   />
-                  <input
-                    type="number"
+                  <NumericInput
                     min={1}
                     max={90}
                     value={campAttributionDays}
@@ -1517,9 +1514,8 @@ export function MarketingView() {
                 <label htmlFor="camp-bonus" className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                   Сгораемые бонусы (Б)
                 </label>
-                <input
+                <NumericInput
                   id="camp-bonus"
-                  type="number"
                   min={0}
                   max={50000}
                   value={campBonusAmount}
@@ -1539,9 +1535,8 @@ export function MarketingView() {
                 <label htmlFor="camp-days" className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                   Срок бонусов (дн.)
                 </label>
-                <input
+                <NumericInput
                   id="camp-days"
-                  type="number"
                   min={1}
                   max={365}
                   value={campBonusDays}
@@ -2004,8 +1999,7 @@ export function MarketingView() {
                 Ручная корректировка бонусов (с обязательной причиной)
               </div>
               <div className="flex gap-2">
-                <input
-                  type="number"
+                <NumericInput
                   value={bonusAdjustDelta}
                   onChange={(e) => setBonusAdjustDelta(Number(e.target.value))}
                   aria-label="Сумма корректировки бонусов"
@@ -2055,8 +2049,7 @@ export function MarketingView() {
                   }))}
                   allowDeselect={false}
                 />
-                <input
-                  type="number"
+                <NumericInput
                   min={1}
                   placeholder="Срок (дн., пусто = бесср.)"
                   value={overrideDays}

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { Switch } from '@mantine/core';
 import { apiV1 } from '../../api/client';
 import { useUnsavedChangesContext } from '../../context/UnsavedChangesContext';
@@ -598,8 +599,7 @@ export function UpdatesPanel({
                 />
                 <div className="inline-flex items-center gap-2 text-[12.5px]" style={{ color: 'var(--restavo-muted)' }}>
                   <span>Интервал:</span>
-                  <input
-                    type="number"
+                  <NumericInput
                     min={1}
                     max={1440}
                     step={5}

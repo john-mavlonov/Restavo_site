@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { Switch } from '@mantine/core';
 import { ApiError, apiV1 } from '../../api/client';
 import { usePlatform } from '../../context/PlatformContext';
@@ -676,8 +677,7 @@ export function WebhooksAndPosSection() {
                 <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-heading)' }}>
                   Таймаут (мс)
                 </label>
-                <input
-                  type="number"
+                <NumericInput
                   min={1000}
                   max={15000}
                   step={500}
@@ -696,8 +696,7 @@ export function WebhooksAndPosSection() {
                 <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-heading)' }}>
                   Повторы
                 </label>
-                <input
-                  type="number"
+                <NumericInput
                   min={0}
                   max={10}
                   value={newMaxRetries}

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { apiRequest, apiV1 } from '../../api/client';
 import { usePlatform } from '../../context/PlatformContext';
 import { usePersistedTab } from '../../hooks/usePersistedTab';
@@ -19,6 +20,7 @@ import { RbacRolesPanel } from '../common/RbacRolesPanel';
 import { AddCircleIcon, CopyIcon, KeyMinimalisticIcon, RefreshCircleIcon, ShieldCheckIcon } from '../icons/SolarIcons';
 import { ThemedCheckbox } from '../ui/ThemedCheckbox';
 import { ThemedSelect } from '../ui/ThemedSelect';
+import { ThemedDatePicker } from '../ui/ThemedDatePicker';
 
 type TeamTab = 'members' | 'rbac' | 'policy' | 'defense' | 'sessions' | 'mfa' | 'audit';
 
@@ -568,8 +570,7 @@ export function TeamView() {
                   <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
                     TTL инвайта (ч)
                   </label>
-                  <input
-                    type="number"
+                  <NumericInput
                     min={1}
                     max={168}
                     value={inviteTtlHours}
@@ -586,16 +587,12 @@ export function TeamView() {
                   <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
                     Доступ до (опц.)
                   </label>
-                  <input
-                    type="date"
+                  <ThemedDatePicker
+                    aria-label="Доступ до"
+                    placeholder="Бессрочно"
                     value={accessExpiryDate}
-                    onChange={(e) => setAccessExpiryDate(e.target.value)}
-                    className="h-10 w-full rounded-xl px-2.5 text-xs outline-none"
-                    style={{
-                      backgroundColor: 'var(--restavo-section)',
-                      border: '1px solid var(--restavo-border)',
-                      color: 'var(--restavo-heading)',
-                    }}
+                    onChange={setAccessExpiryDate}
+                    className="h-10 w-full"
                   />
                 </div>
               </div>
@@ -989,8 +986,7 @@ export function TeamView() {
                   <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
                     {field.label}
                   </label>
-                  <input
-                    type="number"
+                  <NumericInput
                     min={field.min}
                     max={field.max}
                     value={policy[field.key]}

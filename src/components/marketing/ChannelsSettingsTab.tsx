@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { Switch } from '@mantine/core';
 import {
   BellRingIcon,
@@ -264,9 +265,8 @@ export function ChannelsSettingsTab({
               <label htmlFor="fc-day" className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                 Лимит промо в сутки на гостя
               </label>
-              <input
+              <NumericInput
                 id="fc-day"
-                type="number"
                 min={1}
                 max={20}
                 value={settings.maxMarketingPerCustomerPerDay}
@@ -288,9 +288,8 @@ export function ChannelsSettingsTab({
               <label htmlFor="fc-week" className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                 Лимит промо в неделю на гостя
               </label>
-              <input
+              <NumericInput
                 id="fc-week"
-                type="number"
                 min={1}
                 max={50}
                 value={settings.maxMarketingPerCustomerPerWeek}
@@ -405,8 +404,7 @@ export function ChannelsSettingsTab({
                   color: 'var(--restavo-heading)',
                 }}
               />
-              <input
-                type="number"
+              <NumericInput
                 value={settings.smtpPort}
                 onChange={(e) =>
                   setSettings((s) => ({ ...s, smtpPort: Math.max(1, Number(e.target.value) || 587) }))

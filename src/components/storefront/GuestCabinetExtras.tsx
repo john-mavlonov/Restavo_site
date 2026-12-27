@@ -17,6 +17,7 @@ import {
   ShieldCheckIcon,
   TicketSaleIcon,
 } from '../icons/SolarIcons';
+import { ThemedDatePicker } from '../ui/ThemedDatePicker';
 
 function formatAddressLine(addr: CustomerAddressRecord): string {
   const parts = [addr.address];
@@ -1030,17 +1031,16 @@ export function GuestProfileSettingsSection({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <input
-            type="date"
-            value={birthday}
+          <ThemedDatePicker
+            variant="storefront"
+            size="md"
+            placeholder="Выберите дату рождения"
+            clearable={!isBirthdayLocked}
             disabled={isBirthdayLocked}
-            onChange={(e) => setBirthday(e.target.value)}
-            className="font-mono-tabular h-10 flex-1 min-w-[180px] rounded-xl px-3 text-sm outline-none disabled:opacity-60 focus-visible:ring-2"
-            style={{
-              backgroundColor: palette.inputBg,
-              border: `1px solid ${palette.border}`,
-              color: palette.inputText,
-            }}
+            value={birthday}
+            onChange={setBirthday}
+            maxDate={new Date().toISOString().slice(0, 10)}
+            className="h-10 flex-1 min-w-[200px]"
           />
           <button
             type="submit"

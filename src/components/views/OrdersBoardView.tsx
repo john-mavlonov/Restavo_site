@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { Drawer, Modal } from '@mantine/core';
 import {
   AddCircleIcon,
@@ -1341,8 +1342,7 @@ export function OrdersBoardView() {
                         <label className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                           Сумма возврата (макс. {Math.max(0, selectedOrder.total - (selectedOrder.refundedAmount ?? 0)).toLocaleString('ru-RU')} ₽)
                         </label>
-                        <input
-                          type="number"
+                        <NumericInput
                           min={1}
                           step="1"
                           max={Math.max(1, selectedOrder.total - (selectedOrder.refundedAmount ?? 0))}

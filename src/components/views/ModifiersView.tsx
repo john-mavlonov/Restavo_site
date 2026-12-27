@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { Drawer, Switch } from '@mantine/core';
 import {
   AddCircleIcon,
@@ -1286,9 +1287,8 @@ export function ModifiersView() {
                     >
                       Минимум (minSelect)
                     </label>
-                    <input
+                    <NumericInput
                       id="draft-mg-min"
-                      type="number"
                       min={0}
                       max={50}
                       value={draft.minSelect}
@@ -1311,9 +1311,8 @@ export function ModifiersView() {
                     >
                       Максимум (0 = без лимита)
                     </label>
-                    <input
+                    <NumericInput
                       id="draft-mg-max"
-                      type="number"
                       min={0}
                       max={50}
                       value={draft.maxSelect}
@@ -1336,9 +1335,8 @@ export function ModifiersView() {
                     >
                       Первые N шт. бесплатно
                     </label>
-                    <input
+                    <NumericInput
                       id="draft-mg-free"
-                      type="number"
                       min={0}
                       max={20}
                       value={draft.freeUnitsIncluded ?? 0}
@@ -1703,8 +1701,7 @@ export function ModifiersView() {
                                 <label className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                                   Цена (₽)
                                 </label>
-                                <input
-                                  type="number"
+                                <NumericInput
                                   min={0}
                                   value={opt.priceValue}
                                   onChange={(e) =>
@@ -1728,8 +1725,7 @@ export function ModifiersView() {
                                 <label className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                                   maxQty (счётчик)
                                 </label>
-                                <input
-                                  type="number"
+                                <NumericInput
                                   min={1}
                                   max={50}
                                   value={opt.maxQty ?? 10}
@@ -1819,8 +1815,7 @@ export function ModifiersView() {
                                   <label className="mb-1 block text-[10px]" style={{ color: 'var(--restavo-muted)' }}>
                                     {nf.label}
                                   </label>
-                                  <input
-                                    type="number"
+                                  <NumericInput
                                     value={opt[nf.key] ?? 0}
                                     onChange={(e) =>
                                       updateDraftOption(opt.id, { [nf.key]: Number(e.target.value) || 0 })
@@ -1859,8 +1854,7 @@ export function ModifiersView() {
                                           {branch.name}
                                         </span>
                                         <div className="flex items-center gap-2">
-                                          <input
-                                            type="number"
+                                          <NumericInput allowEmpty
                                             placeholder={`${opt.priceValue} ₽`}
                                             value={bPrice ?? ''}
                                             onChange={(e) => {
@@ -1946,8 +1940,7 @@ export function ModifiersView() {
                           allowDeselect={false}
                         />
                       </div>
-                      <input
-                        type="number"
+                      <NumericInput
                         value={newOptionPrice}
                         onChange={(e) => setNewOptionPrice(Number(e.target.value))}
                         aria-label="Цена новой опции"

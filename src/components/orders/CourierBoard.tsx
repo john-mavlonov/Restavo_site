@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { AddCircleIcon, TrashBinTrashIcon } from '../icons/SolarIcons';
 import { AppIcon } from '../icons/AppIcon';
 import { apiV1 } from '../../api/client';
@@ -439,8 +440,7 @@ export function CourierBoard({
                 { value: 'walk', label: 'Пеший' },
               ]}
             />
-            <input
-              type="number"
+            <NumericInput
               min={1}
               max={20}
               value={newMaxOrders}

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { CheckCircleIcon, MoonIcon, Sun2Icon } from '../icons/SolarIcons';
 import { apiV1 } from '../../api/client';
 import { usePlatform } from '../../context/PlatformContext';
@@ -45,14 +46,9 @@ export function SettingsView() {
     license,
     branches,
     effectiveRole,
-    setActiveSection,
     notifySuccess,
     notifyInfo,
   } = usePlatform();
-
-  const [configRegistry, setConfigRegistry] = useState<
-    { key: string; owner: string; section: string; storage: string; updatedAt: string | null }[]
-  >([]);
 
   const [cartPolicy, setCartPolicy] = useState<CartCheckoutPolicy>(DEFAULT_CART_CHECKOUT_POLICY);
   const [savedCartPolicy, setSavedCartPolicy] = useState<CartCheckoutPolicy>(DEFAULT_CART_CHECKOUT_POLICY);
@@ -88,14 +84,6 @@ export function SettingsView() {
       })
       .catch(() => {
         // default fallback
-      });
-    apiV1
-      .getConfigRegistry()
-      .then((res) => {
-        if (active && res.registry) setConfigRegistry(res.registry);
-      })
-      .catch(() => {
-        // optional
       });
     return () => {
       active = false;
@@ -150,30 +138,8 @@ export function SettingsView() {
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Left: Cart & Checkout Business Policies (Brand & Socials moved to Brand & Site) */}
+        {/* Left: Cart & Checkout Business Policies */}
         <section className="restavo-surface lg:col-span-7 p-5 space-y-5">
-          <div
-            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4"
-            style={{ backgroundColor: 'var(--restavo-section)', border: '1px solid var(--restavo-border)' }}
-          >
-            <div className="min-w-0">
-              <div className="text-sm font-semibold" style={{ color: 'var(--restavo-heading)' }}>
-                Бренд, контакты, соцсети и главный экран
-              </div>
-              <div className="mt-0.5 text-xs" style={{ color: 'var(--restavo-muted)' }}>
-                Название, логотип, телефон, ссылки на соцсети, баннер и порядок секций перенесены в «Филиалы и сайт → Бренд и витрина».
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setActiveSection('brand_site')}
-              className="h-9 shrink-0 rounded-xl px-3.5 text-xs font-semibold transition-opacity hover:opacity-90"
-              style={{ backgroundColor: 'var(--restavo-accent)', color: 'var(--restavo-accent-contrast)' }}
-            >
-              Открыть «Бренд и витрина»
-            </button>
-          </div>
-
           {/* Chapter 08: Cart Revalidation, Repeat Order & Allergen Policy */}
           <div className="space-y-4">
             <div>
@@ -190,9 +156,8 @@ export function SettingsView() {
                 <label htmlFor="cp-pct" className="mb-1 block text-xs" style={{ color: 'var(--restavo-muted)' }}>
                   Порог подтверждения цены (%)
                 </label>
-                <input
+                <NumericInput
                   id="cp-pct"
-                  type="number"
                   min={0}
                   max={100}
                   value={cartPolicy.priceChangeConfirmThresholdPercent}
@@ -211,9 +176,8 @@ export function SettingsView() {
                 <label htmlFor="cp-rub" className="mb-1 block text-xs" style={{ color: 'var(--restavo-muted)' }}>
                   Порог подтверждения цены (₽)
                 </label>
-                <input
+                <NumericInput
                   id="cp-rub"
-                  type="number"
                   min={0}
                   max={100000}
                   value={cartPolicy.priceChangeConfirmThresholdRub}
@@ -301,9 +265,8 @@ export function SettingsView() {
                 <label htmlFor="chk-quote-ttl" className="mb-1 block text-xs" style={{ color: 'var(--restavo-muted)' }}>
                   TTL расчёта Quote (мин)
                 </label>
-                <input
+                <NumericInput
                   id="chk-quote-ttl"
-                  type="number"
                   min={2}
                   max={60}
                   value={checkoutPolicy.quoteTtlMinutes}
@@ -322,9 +285,8 @@ export function SettingsView() {
                 <label htmlFor="chk-hold-ttl" className="mb-1 block text-xs" style={{ color: 'var(--restavo-muted)' }}>
                   Таймаут резерва оплаты (мин)
                 </label>
-                <input
+                <NumericInput
                   id="chk-hold-ttl"
-                  type="number"
                   min={5}
                   max={120}
                   value={checkoutPolicy.paymentHoldTtlMinutes}
@@ -343,9 +305,8 @@ export function SettingsView() {
                 <label htmlFor="chk-consent-rub" className="mb-1 block text-xs" style={{ color: 'var(--restavo-muted)' }}>
                   Порог согласия при коррекции (₽)
                 </label>
-                <input
+                <NumericInput
                   id="chk-consent-rub"
-                  type="number"
                   min={0}
                   max={50000}
                   value={checkoutPolicy.consentThresholdRub}
@@ -576,50 +537,6 @@ export function SettingsView() {
         defaultTab="methods"
         showAccountsTab={effectiveRole === 'SUPER_ADMIN'}
       />
-
-      {configRegistry.length > 0 && (
-        <section className="restavo-surface p-5 space-y-3">
-          <div>
-            <h3 className="text-base font-semibold" style={{ color: 'var(--restavo-heading)' }}>
-              Реестр конфигурации платформы (Single-Owner Registry)
-            </h3>
-            <p className="text-xs" style={{ color: 'var(--restavo-muted)' }}>
-              У каждого домена настроек ровно один владелец в PostgreSQL — без дублирующих экранов и скрытых копий.
-            </p>
-          </div>
-          <div className="divide-y text-xs" style={{ borderColor: 'var(--restavo-border)' }}>
-            {configRegistry.map((row) => (
-              <div key={row.key} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                <div className="min-w-0">
-                  <span className="font-semibold" style={{ color: 'var(--restavo-heading)' }}>
-                    {row.owner}
-                  </span>{' '}
-                  <code className="font-mono-tabular text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
-                    ({row.key})
-                  </code>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="font-mono-tabular text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
-                    {row.updatedAt ? new Date(row.updatedAt).toLocaleString('ru-RU') : 'по умолчанию'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setActiveSection(row.section as Parameters<typeof setActiveSection>[0])}
-                    className="rounded-lg px-2.5 py-1 text-[11px] font-semibold"
-                    style={{
-                      backgroundColor: 'var(--restavo-section)',
-                      border: '1px solid var(--restavo-border)',
-                      color: 'var(--restavo-accent)',
-                    }}
-                  >
-                    Открыть
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
     </div>
   );
 }

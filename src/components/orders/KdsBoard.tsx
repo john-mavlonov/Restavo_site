@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { apiV1 } from '../../api/client';
 import { AppIcon } from '../icons/AppIcon';
 import type {
@@ -380,8 +381,7 @@ export function KdsBoard({
                 color: 'var(--restavo-heading)',
               }}
             />
-            <input
-              type="number"
+            <NumericInput
               min={1}
               max={180}
               aria-label="Целевое время приготовления в минутах"

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { Drawer, Switch } from '@mantine/core';
 import { AddCircleIcon, CopyIcon, TrashBinTrashIcon } from '../icons/SolarIcons';
 import { AppIcon } from '../icons/AppIcon';
@@ -22,6 +23,8 @@ import { ModifierSlotsRenderer } from '../modifiers/ModifierSlotsRenderer';
 import { ImageUploadField } from '../common/ImageUploadField';
 import { ThemedSelect } from '../ui/ThemedSelect';
 import { ThemedCheckbox } from '../ui/ThemedCheckbox';
+import { ThemedDatePicker } from '../ui/ThemedDatePicker';
+import { TimeWheelInput } from '../ui/TimeWheelInput';
 import { CatalogMerchandisingHub, type CatalogMerchandisingTab } from './CatalogMerchandisingHub';
 import { apiV1 } from '../../api/client';
 import { notifyError } from '../../utils/toastBus';
@@ -620,8 +623,7 @@ export function ProductsView() {
                       <td className="whitespace-nowrap px-3 py-3">
                         {isEditingPrice && !isManager ? (
                           <div className="flex items-center gap-1">
-                            <input
-                              type="number"
+                            <NumericInput
                               autoFocus
                               value={inlinePriceEdit.value}
                               onChange={(e) => setInlinePriceEdit({ id: product.id, value: e.target.value })}
@@ -743,8 +745,7 @@ export function ProductsView() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1.5">
-              <input
-                type="number"
+              <NumericInput
                 value={bulkPricePercent}
                 onChange={(e) => setBulkPricePercent(Number(e.target.value))}
                 aria-label="Процент изменения цены"
@@ -894,22 +895,49 @@ export function ProductsView() {
                       <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
                         Временный стоп до (автоснятие)
                       </label>
-                      <input
-                        type="datetime-local"
-                        value={editingProduct.stopUntil ? editingProduct.stopUntil.slice(0, 16) : ''}
-                        onChange={(e) =>
-                          setEditingProduct({
-                            ...editingProduct,
-                            stopUntil: e.target.value ? new Date(e.target.value).toISOString() : null,
-                          })
-                        }
-                        className="font-mono-tabular h-[38px] w-full rounded-xl px-3 text-xs outline-none"
-                        style={{
-                          backgroundColor: 'var(--restavo-surface)',
-                          border: '1px solid var(--restavo-border)',
-                          color: 'var(--restavo-heading)',
-                        }}
-                      />
+                      <div className="flex items-center gap-1.5">
+                        <ThemedDatePicker
+                          aria-label="Дата автоснятия стопа"
+                          size="sm"
+                          placeholder="Дата"
+                          value={editingProduct.stopUntil ? editingProduct.stopUntil.slice(0, 10) : ''}
+                          onChange={(isoDate) => {
+                            if (!isoDate) {
+                              setEditingProduct({ ...editingProduct, stopUntil: null });
+                              return;
+                            }
+                            const timePart = editingProduct.stopUntil
+                              ? editingProduct.stopUntil.slice(11, 16)
+                              : '12:00';
+                            setEditingProduct({
+                              ...editingProduct,
+                              stopUntil: new Date(`${isoDate}T${timePart}`).toISOString(),
+                            });
+                          }}
+                          className="h-[38px] flex-1"
+                        />
+                        <div className="w-[110px] shrink-0">
+                          <TimeWheelInput
+                            aria-label="Время автоснятия стопа"
+                            value={editingProduct.stopUntil ? editingProduct.stopUntil.slice(11, 16) : ''}
+                            placeholder="12:00"
+                            clearable
+                            onChange={(timeVal) => {
+                              const datePart =
+                                editingProduct.stopUntil?.slice(0, 10) ||
+                                new Date().toISOString().slice(0, 10);
+                              if (!timeVal) {
+                                setEditingProduct({ ...editingProduct, stopUntil: null });
+                                return;
+                              }
+                              setEditingProduct({
+                                ...editingProduct,
+                                stopUntil: new Date(`${datePart}T${timeVal}`).toISOString(),
+                              });
+                            }}
+                          />
+                        </div>
+                      </div>
                     </div>
                   </div>
 
@@ -1109,9 +1137,8 @@ export function ProductsView() {
                       <label htmlFor={`f-${field.key}`} className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
                         {field.label}
                       </label>
-                      <input
+                      <NumericInput allowEmpty
                         id={`f-${field.key}`}
-                        type="number"
                         min={0}
                         value={editingProduct[field.key] ?? ''}
                         onChange={(e) =>
@@ -1148,9 +1175,8 @@ export function ProductsView() {
                         <label htmlFor={`f-${field.key}`} className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
                           {field.label}
                         </label>
-                        <input
+                        <NumericInput allowEmpty
                           id={`f-${field.key}`}
-                          type="number"
                           min={0}
                           step="0.1"
                           value={editingProduct[field.key] ?? ''}
@@ -1386,8 +1412,7 @@ export function ProductsView() {
                           </div>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <input
-                            type="number"
+                          <NumericInput allowEmpty
                             placeholder={`Цена: ${editingProduct.price} ₽`}
                             value={ov.localPrice ?? ''}
                             onChange={(e) =>
@@ -1401,8 +1426,7 @@ export function ProductsView() {
                               color: 'var(--restavo-heading)',
                             }}
                           />
-                          <input
-                            type="number"
+                          <NumericInput allowEmpty
                             placeholder={`Старая: ${editingProduct.oldPrice ?? '—'} ₽`}
                             value={ov.localOldPrice ?? ''}
                             onChange={(e) =>
@@ -1417,22 +1441,40 @@ export function ProductsView() {
                             }}
                           />
                           {currentMode === 'stop' && (
-                            <input
-                              type="datetime-local"
-                              value={ov.stopUntil ? ov.stopUntil.slice(0, 16) : ''}
-                              onChange={(e) =>
-                                updateOv({
-                                  stopUntil: e.target.value ? new Date(e.target.value).toISOString() : null,
-                                })
-                              }
-                              title="Автоматически снять стоп в указанное время"
-                              className="font-mono-tabular h-8 rounded-lg px-2 text-xs outline-none"
-                              style={{
-                                backgroundColor: 'var(--restavo-section)',
-                                border: '1px solid var(--restavo-border)',
-                                color: 'var(--restavo-text)',
-                              }}
-                            />
+                            <div className="flex items-center gap-1.5">
+                              <ThemedDatePicker
+                                aria-label={`Дата автоснятия стопа для ${branch.name}`}
+                                size="xs"
+                                placeholder="До даты"
+                                value={ov.stopUntil ? ov.stopUntil.slice(0, 10) : ''}
+                                onChange={(isoDate) => {
+                                  if (!isoDate) {
+                                    updateOv({ stopUntil: null });
+                                    return;
+                                  }
+                                  const timePart = ov.stopUntil ? ov.stopUntil.slice(11, 16) : '12:00';
+                                  updateOv({ stopUntil: new Date(`${isoDate}T${timePart}`).toISOString() });
+                                }}
+                                className="h-8 min-w-[132px]"
+                              />
+                              <div className="w-[96px] shrink-0">
+                                <TimeWheelInput
+                                  aria-label={`Время автоснятия стопа для ${branch.name}`}
+                                  value={ov.stopUntil ? ov.stopUntil.slice(11, 16) : ''}
+                                  placeholder="12:00"
+                                  clearable
+                                  onChange={(timeVal) => {
+                                    if (!timeVal) {
+                                      updateOv({ stopUntil: null });
+                                      return;
+                                    }
+                                    const datePart =
+                                      ov.stopUntil?.slice(0, 10) || new Date().toISOString().slice(0, 10);
+                                    updateOv({ stopUntil: new Date(`${datePart}T${timeVal}`).toISOString() });
+                                  }}
+                                />
+                              </div>
+                            </div>
                           )}
                         </div>
                       </div>
@@ -1597,8 +1639,7 @@ export function ProductsView() {
                 <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
                   Процент изменения (%)
                 </label>
-                <input
-                  type="number"
+                <NumericInput
                   value={bulkPercent}
                   onChange={(e) => {
                     setBulkPercent(Number(e.target.value));
@@ -1638,8 +1679,7 @@ export function ProductsView() {
               <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
                 Новая цена (₽)
               </label>
-              <input
-                type="number"
+              <NumericInput
                 min={1}
                 value={bulkPriceValue}
                 onChange={(e) => {

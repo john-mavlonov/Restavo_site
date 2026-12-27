@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { apiV1 } from '../../api/client';
 import { AppIcon } from '../icons/AppIcon';
 import { ThemedSelect } from '../ui/ThemedSelect';
@@ -180,8 +181,7 @@ export function CashShiftsPanel({ branches, selectedBranchId }: CashShiftsPanelP
             <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
               Разменный фонд (₽)
             </label>
-            <input
-              type="number"
+            <NumericInput
               min={0}
               max={5000000}
               step="1"
@@ -355,8 +355,7 @@ export function CashShiftsPanel({ branches, selectedBranchId }: CashShiftsPanelP
                         { value: 'pay_in', label: 'Внесение наличных (+)' },
                       ]}
                     />
-                    <input
-                      type="number"
+                    <NumericInput
                       min={1}
                       max={5000000}
                       required
@@ -440,8 +439,7 @@ export function CashShiftsPanel({ branches, selectedBranchId }: CashShiftsPanelP
                       )}
                     </div>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      <input
-                        type="number"
+                      <NumericInput
                         min={0}
                         max={10000000}
                         step="0.01"

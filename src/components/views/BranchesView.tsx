@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { Drawer, Switch } from '@mantine/core';
 import { AddCircleIcon, TrashBinTrashIcon } from '../icons/SolarIcons';
 import { AppIcon } from '../icons/AppIcon';
@@ -597,9 +598,8 @@ export function BranchesView() {
               <label htmlFor="sim-sub" className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                 Сумма заказа (₽)
               </label>
-              <input
+              <NumericInput
                 id="sim-sub"
-                type="number"
                 value={simSubtotal}
                 onChange={(e) => setSimSubtotal(Number(e.target.value))}
                 className="font-mono-tabular h-9 w-full rounded-xl px-3 text-xs outline-none"
@@ -928,9 +928,8 @@ export function BranchesView() {
                 <label htmlFor="br-prep" className="mb-1 block text-xs" style={{ color: 'var(--restavo-muted)' }}>
                   Базовое время приготовления (мин)
                 </label>
-                <input
+                <NumericInput
                   id="br-prep"
-                  type="number"
                   value={editingBranch.prepMinutes}
                   onChange={(e) => setEditingBranch({ ...editingBranch, prepMinutes: Number(e.target.value) })}
                   className="font-mono-tabular h-9 w-full rounded-xl px-3 text-sm outline-none"
@@ -1056,9 +1055,8 @@ export function BranchesView() {
                   <label htmlFor="br-max-orders" className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                     Макс. заказов на кухне (пусто = ∞)
                   </label>
-                  <input
+                  <NumericInput allowEmpty
                     id="br-max-orders"
-                    type="number"
                     min={1}
                     max={500}
                     value={editingBranch.maxActiveKitchenOrders ?? ''}
@@ -1077,9 +1075,8 @@ export function BranchesView() {
                   <label htmlFor="br-warn-pct" className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                     Порог высокой загрузки (%)
                   </label>
-                  <input
+                  <NumericInput
                     id="br-warn-pct"
-                    type="number"
                     min={10}
                     max={100}
                     value={editingBranch.warnLoadPercent ?? 75}
@@ -1094,9 +1091,8 @@ export function BranchesView() {
                   <label htmlFor="br-extra-min" className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                     Доп. минуты при загрузке (+мин)
                   </label>
-                  <input
+                  <NumericInput
                     id="br-extra-min"
-                    type="number"
                     min={0}
                     max={180}
                     value={editingBranch.overloadExtraMinutes ?? 15}
@@ -1114,9 +1110,8 @@ export function BranchesView() {
                   <label htmlFor="br-slot-cap" className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                     Лимит на слот предзаказа
                   </label>
-                  <input
+                  <NumericInput allowEmpty
                     id="br-slot-cap"
-                    type="number"
                     min={1}
                     max={500}
                     value={editingBranch.maxOrdersPerPreorderSlot ?? ''}
@@ -1135,9 +1130,8 @@ export function BranchesView() {
                   <label htmlFor="br-sla-warn" className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                     SLA предупреждение (мин)
                   </label>
-                  <input
+                  <NumericInput
                     id="br-sla-warn"
-                    type="number"
                     min={5}
                     max={360}
                     value={editingBranch.slaWarnMinutes ?? 25}
@@ -1152,9 +1146,8 @@ export function BranchesView() {
                   <label htmlFor="br-sla-crit" className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                     SLA критично (мин)
                   </label>
-                  <input
+                  <NumericInput
                     id="br-sla-crit"
-                    type="number"
                     min={10}
                     max={720}
                     value={editingBranch.slaCriticalMinutes ?? 40}
@@ -1377,8 +1370,7 @@ export function BranchesView() {
                       <div className="grid grid-cols-3 gap-2">
                         <div>
                           <div className="text-[10px]" style={{ color: 'var(--restavo-muted)' }}>Доставка (₽)</div>
-                          <input
-                            type="number"
+                          <NumericInput
                             value={zone.deliveryFee}
                             onClick={(e) => e.stopPropagation()}
                             onChange={(e) =>
@@ -1396,8 +1388,7 @@ export function BranchesView() {
                         </div>
                         <div>
                           <div className="text-[10px]" style={{ color: 'var(--restavo-muted)' }}>Беспл. от (₽)</div>
-                          <input
-                            type="number"
+                          <NumericInput
                             value={zone.freeFromAmount}
                             onClick={(e) => e.stopPropagation()}
                             onChange={(e) =>
@@ -1415,8 +1406,7 @@ export function BranchesView() {
                         </div>
                         <div>
                           <div className="text-[10px]" style={{ color: 'var(--restavo-muted)' }}>Мин. заказ</div>
-                          <input
-                            type="number"
+                          <NumericInput
                             value={zone.minOrderAmount}
                             onClick={(e) => e.stopPropagation()}
                             onChange={(e) =>

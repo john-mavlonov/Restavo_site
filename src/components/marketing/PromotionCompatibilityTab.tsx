@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { Switch } from '@mantine/core';
 import { AddCircleIcon, CheckCircleIcon, ShieldCheckIcon, TrashBinTrashIcon } from '../icons/SolarIcons';
 import { ThemedSelect } from '../ui/ThemedSelect';
@@ -122,8 +123,7 @@ export function PromotionCompatibilityTab({
             <label className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
               Потолок суммарной скидки (%)
             </label>
-            <input
-              type="number"
+            <NumericInput
               min={0}
               max={100}
               value={matrix.maxTotalDiscountPercent}
@@ -145,8 +145,7 @@ export function PromotionCompatibilityTab({
             <label className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
               Потолок суммарной скидки (₽, пусто = без лимита)
             </label>
-            <input
-              type="number"
+            <NumericInput allowEmpty
               min={0}
               placeholder="Без лимита ₽"
               value={matrix.maxTotalDiscountRub ?? ''}
@@ -254,8 +253,7 @@ export function PromotionCompatibilityTab({
                 color: 'var(--restavo-heading)',
               }}
             />
-            <input
-              type="number"
+            <NumericInput
               min={1}
               max={999}
               value={newGroupPriority}

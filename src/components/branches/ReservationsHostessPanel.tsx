@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { apiV1 } from '../../api/client';
 import { AppIcon } from '../icons/AppIcon';
 import { ThemedSelect } from '../ui/ThemedSelect';
+import { ThemedDatePicker } from '../ui/ThemedDatePicker';
 import { TimeWheelInput } from '../ui/TimeWheelInput';
 import type {
   AdminReservationsOverviewResponse,
@@ -320,17 +322,13 @@ export function ReservationsHostessPanel({ branches }: ReservationsHostessPanelP
               ))}
             </div>
 
-            <input
-              type="date"
+            <ThemedDatePicker
               aria-label="Дата бронирования"
+              size="xs"
+              clearable={false}
               value={selectedDate === 'all' ? todayIso : selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value || todayIso)}
-              className="h-9 rounded-xl px-3 text-xs font-medium outline-none"
-              style={{
-                backgroundColor: 'var(--restavo-section)',
-                border: '1px solid var(--restavo-border)',
-                color: 'var(--restavo-heading)',
-              }}
+              onChange={(iso) => setSelectedDate(iso || todayIso)}
+              className="h-9 min-w-[144px]"
             />
 
             <div className="w-48">
@@ -444,17 +442,13 @@ export function ReservationsHostessPanel({ branches }: ReservationsHostessPanelP
                 <label className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                   Дата
                 </label>
-                <input
-                  type="date"
-                  required
+                <ThemedDatePicker
+                  aria-label="Дата визита"
+                  size="xs"
+                  clearable={false}
                   value={formDate}
-                  onChange={(e) => setFormDate(e.target.value)}
-                  className="h-8 w-full rounded-lg px-2.5 text-xs outline-none"
-                  style={{
-                    backgroundColor: 'var(--restavo-surface)',
-                    border: '1px solid var(--restavo-border)',
-                    color: 'var(--restavo-heading)',
-                  }}
+                  onChange={(iso) => setFormDate(iso || todayIso)}
+                  className="w-full"
                 />
               </div>
 
@@ -490,8 +484,7 @@ export function ReservationsHostessPanel({ branches }: ReservationsHostessPanelP
                 <label className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                   Гостей
                 </label>
-                <input
-                  type="number"
+                <NumericInput
                   min={1}
                   max={40}
                   required

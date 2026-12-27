@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { Switch } from '@mantine/core';
 import { apiV1 } from '../../api/client';
 import { AppIcon } from '../icons/AppIcon';
@@ -276,8 +277,7 @@ export function BranchStockLimitsPanel({
             <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
               Остаток порций
             </label>
-            <input
-              type="number"
+            <NumericInput
               min={0}
               max={10000}
               disabled={forceStop}
@@ -296,8 +296,7 @@ export function BranchStockLimitsPanel({
             <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
               Порог предупреждения
             </label>
-            <input
-              type="number"
+            <NumericInput
               min={0}
               max={500}
               value={lowThresholdInput}

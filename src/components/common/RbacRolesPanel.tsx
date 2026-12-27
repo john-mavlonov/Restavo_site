@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { apiV1 } from '../../api/client';
 import { usePlatform } from '../../context/PlatformContext';
 import type {
@@ -515,8 +516,7 @@ export function RbacRolesPanel() {
                 <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
                   Лимит возврата без согласования (₽)
                 </label>
-                <input
-                  type="number"
+                <NumericInput
                   min={0}
                   value={maxRefundLimit}
                   onChange={(e) => setMaxRefundLimit(e.target.value)}
@@ -532,8 +532,7 @@ export function RbacRolesPanel() {
                 <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
                   Лимит бонусов без согласования (₽)
                 </label>
-                <input
-                  type="number"
+                <NumericInput
                   min={0}
                   value={maxBonusLimit}
                   onChange={(e) => setMaxBonusLimit(e.target.value)}
@@ -875,8 +874,7 @@ export function RbacRolesPanel() {
                 <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
                   Сумма операции, ₽
                 </label>
-                <input
-                  type="number"
+                <NumericInput
                   min={0}
                   value={simAmount}
                   onChange={(e) => setSimAmount(e.target.value)}

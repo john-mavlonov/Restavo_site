@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { apiV1 } from '../../api/client';
 import { usePlatform } from '../../context/PlatformContext';
 import type {
@@ -228,8 +229,7 @@ export function ApiDefensePanel() {
                 <span className="text-xs font-medium" style={{ color: 'var(--restavo-heading)' }}>
                   Окно анти-повтора (сек)
                 </span>
-                <input
-                  type="number"
+                <NumericInput
                   min={60}
                   max={86400}
                   value={config.webhookReplayWindowSec}
@@ -272,8 +272,7 @@ export function ApiDefensePanel() {
                       <label className="block text-[10px]" style={{ color: 'var(--restavo-muted)' }}>
                         Макс. запросов
                       </label>
-                      <input
-                        type="number"
+                      <NumericInput
                         min={1}
                         value={config.rateLimits[bucket].maxRequests}
                         onChange={(e) => updateBucket(bucket, 'maxRequests', Number(e.target.value))}
@@ -289,8 +288,7 @@ export function ApiDefensePanel() {
                       <label className="block text-[10px]" style={{ color: 'var(--restavo-muted)' }}>
                         Окно (сек)
                       </label>
-                      <input
-                        type="number"
+                      <NumericInput
                         min={5}
                         value={config.rateLimits[bucket].windowSec}
                         onChange={(e) => updateBucket(bucket, 'windowSec', Number(e.target.value))}

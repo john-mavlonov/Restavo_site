@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { Switch } from '@mantine/core';
 import { apiV1 } from '../../api/client';
 import { AppIcon } from '../icons/AppIcon';
@@ -157,8 +158,7 @@ export function ReferralProgramAdminCard({
             <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
               Бонус пригласившему (Б)
             </label>
-            <input
-              type="number"
+            <NumericInput
               min={0}
               max={50000}
               value={policy.referrerBonus}
@@ -175,8 +175,7 @@ export function ReferralProgramAdminCard({
             <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
               Бонус другу (Б)
             </label>
-            <input
-              type="number"
+            <NumericInput
               min={0}
               max={50000}
               value={policy.refereeBonus}
@@ -193,8 +192,7 @@ export function ReferralProgramAdminCard({
             <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
               Мин. сумма заказа (₽)
             </label>
-            <input
-              type="number"
+            <NumericInput
               min={0}
               max={200000}
               value={policy.minOrderTotal}
@@ -211,8 +209,7 @@ export function ReferralProgramAdminCard({
             <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
               Лимит друзей на гостя
             </label>
-            <input
-              type="number"
+            <NumericInput allowEmpty
               min={1}
               max={10000}
               value={policy.maxRewardsPerReferrer ?? ''}
@@ -235,8 +232,7 @@ export function ReferralProgramAdminCard({
             <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
               Срок жизни бонусов (дн.)
             </label>
-            <input
-              type="number"
+            <NumericInput allowEmpty
               min={1}
               max={730}
               value={policy.bonusExpirationDays ?? ''}

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { Switch } from '@mantine/core';
 import { apiV1 } from '../../api/client';
 import { usePlatform } from '../../context/PlatformContext';
@@ -243,9 +244,8 @@ export function SmsGatewaySection() {
                   <label htmlFor="sms-limit-phone" className="mb-1 block text-xs" style={{ color: 'var(--restavo-muted)' }}>
                     Лимит OTP на номер (в час)
                   </label>
-                  <input
+                  <NumericInput
                     id="sms-limit-phone"
-                    type="number"
                     min={1}
                     max={50}
                     value={otpRateLimitPerPhone}
@@ -263,9 +263,8 @@ export function SmsGatewaySection() {
                   <label htmlFor="sms-limit-ip" className="mb-1 block text-xs" style={{ color: 'var(--restavo-muted)' }}>
                     Лимит OTP с IP/подсети (в час)
                   </label>
-                  <input
+                  <NumericInput
                     id="sms-limit-ip"
-                    type="number"
                     min={3}
                     max={500}
                     value={otpRateLimitPerIp}

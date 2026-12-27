@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { Modal, Switch } from '@mantine/core';
 import { apiRequest } from '../../api/client';
 import { usePlatform } from '../../context/PlatformContext';
@@ -1010,8 +1011,7 @@ export function IconsManagerView() {
                             {workingConfig.global.sizes[tok]}px
                           </span>
                         </div>
-                        <input
-                          type="number"
+                        <NumericInput
                           min={10}
                           max={48}
                           value={workingConfig.global.sizes[tok]}

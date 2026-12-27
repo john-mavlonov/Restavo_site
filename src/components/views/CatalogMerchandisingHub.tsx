@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { Switch } from '@mantine/core';
 import { TimeWheelInput } from '../ui/TimeWheelInput';
 import { ApiError, apiV1, getAuthToken } from '../../api/client';
@@ -1235,8 +1236,7 @@ export function CatalogMerchandisingHub({ activeTab }: { activeTab: CatalogMerch
                   <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-heading)' }}>
                     Максимум позиций
                   </label>
-                  <input
-                    type="number"
+                  <NumericInput
                     min={1}
                     max={16}
                     value={activeRecRule.maxItems}
@@ -1255,8 +1255,7 @@ export function CatalogMerchandisingHub({ activeTab }: { activeTab: CatalogMerch
                   <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-heading)' }}>
                     Мин. цена фильтра (₽, опционально)
                   </label>
-                  <input
-                    type="number"
+                  <NumericInput allowEmpty
                     min={0}
                     value={activeRecRule.minPrice ?? ''}
                     onChange={(e) =>
@@ -1277,8 +1276,7 @@ export function CatalogMerchandisingHub({ activeTab }: { activeTab: CatalogMerch
                   <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-heading)' }}>
                     Макс. цена фильтра (₽, опционально)
                   </label>
-                  <input
-                    type="number"
+                  <NumericInput allowEmpty
                     min={0}
                     value={activeRecRule.maxPrice ?? ''}
                     onChange={(e) =>

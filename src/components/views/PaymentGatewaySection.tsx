@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { apiV1 } from '../../api/client';
 import { usePlatform } from '../../context/PlatformContext';
 import { usePersistedTab } from '../../hooks/usePersistedTab';
@@ -535,8 +536,7 @@ export const PaymentGatewaySection: React.FC<PaymentGatewaySectionProps> = ({
                 <label className="mb-1 block text-[11px] font-medium" style={{ color: 'var(--restavo-muted)' }}>
                   Приоритет (1–1000)
                 </label>
-                <input
-                  type="number"
+                <NumericInput
                   min={1}
                   max={1000}
                   value={accForm.priority}
@@ -721,8 +721,7 @@ export const PaymentGatewaySection: React.FC<PaymentGatewaySectionProps> = ({
                     <label className="mb-1 block text-[10px]" style={{ color: 'var(--restavo-muted)' }}>
                       Мин. сумма (₽)
                     </label>
-                    <input
-                      type="number"
+                    <NumericInput allowEmpty
                       min={0}
                       value={rule.minOrderRub ?? ''}
                       placeholder="без порога"
@@ -748,8 +747,7 @@ export const PaymentGatewaySection: React.FC<PaymentGatewaySectionProps> = ({
                     <label className="mb-1 block text-[10px]" style={{ color: 'var(--restavo-muted)' }}>
                       Макс. сумма (₽)
                     </label>
-                    <input
-                      type="number"
+                    <NumericInput allowEmpty
                       min={1}
                       value={rule.maxOrderRub ?? ''}
                       placeholder="без лимита"

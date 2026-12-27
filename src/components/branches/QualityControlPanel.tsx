@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { apiV1 } from '../../api/client';
 import { AppIcon } from '../icons/AppIcon';
 import { ThemedSelect } from '../ui/ThemedSelect';
@@ -544,8 +545,7 @@ export function QualityControlPanel({ branches }: QualityControlPanelProps) {
                         ]}
                       />
                       {compType === 'bonus' ? (
-                        <input
-                          type="number"
+                        <NumericInput
                           min={10}
                           max={50000}
                           required
@@ -561,8 +561,7 @@ export function QualityControlPanel({ branches }: QualityControlPanelProps) {
                           }}
                         />
                       ) : (
-                        <input
-                          type="number"
+                        <NumericInput
                           min={5}
                           max={50}
                           required

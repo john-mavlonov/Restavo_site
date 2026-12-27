@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { Modal, Switch } from '@mantine/core';
 import { apiV1 } from '../../api/client';
 import { AppIcon } from '../icons/AppIcon';
@@ -372,8 +373,7 @@ export function BranchTablesQrPanel({ branches }: BranchTablesQrPanelProps) {
             <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
               Мест
             </label>
-            <input
-              type="number"
+            <NumericInput
               min={1}
               max={60}
               aria-label="Количество посадочных мест"

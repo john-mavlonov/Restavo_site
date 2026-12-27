@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { Drawer, Switch } from '@mantine/core';
 import {
   AddCircleIcon,
@@ -517,8 +518,7 @@ export function AutomationsManagerTab({
                   {step.type === 'delay' && (
                     <div className="flex items-center gap-2 text-xs">
                       <span style={{ color: 'var(--restavo-muted)' }}>Задержка (минут):</span>
-                      <input
-                        type="number"
+                      <NumericInput
                         min={5}
                         max={43200}
                         value={step.delayMinutes ?? 60}
@@ -543,8 +543,7 @@ export function AutomationsManagerTab({
                         <label className="mb-1 block text-[10.5px]" style={{ color: 'var(--restavo-muted)' }}>
                           Начислить бонусов (Б)
                         </label>
-                        <input
-                          type="number"
+                        <NumericInput
                           min={1}
                           max={50000}
                           value={step.bonusAmount ?? 200}
@@ -565,8 +564,7 @@ export function AutomationsManagerTab({
                         <label className="mb-1 block text-[10.5px]" style={{ color: 'var(--restavo-muted)' }}>
                           Срок действия (дн.)
                         </label>
-                        <input
-                          type="number"
+                        <NumericInput
                           min={1}
                           max={365}
                           value={step.bonusDays ?? 7}

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { Drawer } from '@mantine/core';
 import {
   AddCircleIcon,
@@ -428,8 +429,7 @@ export function PromotionAstBuilderDrawer({
                 </div>
                 <div className="sm:col-span-4">
                   {isNumeric ? (
-                    <input
-                      type="number"
+                    <NumericInput
                       value={node.numberValue ?? 0}
                       onChange={(e) => updateLeaf({ numberValue: Number(e.target.value) || 0 })}
                       className="font-mono-tabular h-[34px] w-full rounded-xl px-2.5 text-xs outline-none"
@@ -745,9 +745,8 @@ export function PromotionAstBuilderDrawer({
               <label htmlFor="ast-val" className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                 Значение (% / ₽ / ×)
               </label>
-              <input
+              <NumericInput
                 id="ast-val"
-                type="number"
                 min={0}
                 value={draftPromo.value ?? 0}
                 onChange={(e) => setDraftPromo({ ...draftPromo, value: Number(e.target.value) || 0 })}
@@ -763,9 +762,8 @@ export function PromotionAstBuilderDrawer({
               <label htmlFor="ast-min" className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                 Мин. чек (₽)
               </label>
-              <input
+              <NumericInput
                 id="ast-min"
-                type="number"
                 min={0}
                 value={draftPromo.minSubtotal ?? 0}
                 onChange={(e) => setDraftPromo({ ...draftPromo, minSubtotal: Number(e.target.value) || 0 })}
@@ -935,8 +933,7 @@ export function PromotionAstBuilderDrawer({
                 <label className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                   Макс. подарков
                 </label>
-                <input
-                  type="number"
+                <NumericInput
                   min={1}
                   max={5}
                   value={giftConfig.maxGifts}
@@ -1021,8 +1018,7 @@ export function PromotionAstBuilderDrawer({
                 <label className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                   Купить (N)
                 </label>
-                <input
-                  type="number"
+                <NumericInput
                   min={1}
                   max={20}
                   value={buyGetConfig.buyQty}
@@ -1044,8 +1040,7 @@ export function PromotionAstBuilderDrawer({
                 <label className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                   Награда (M)
                 </label>
-                <input
-                  type="number"
+                <NumericInput
                   min={1}
                   max={20}
                   value={buyGetConfig.getQty}
@@ -1088,8 +1083,7 @@ export function PromotionAstBuilderDrawer({
                 <label className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                   Макс. повторов
                 </label>
-                <input
-                  type="number"
+                <NumericInput allowEmpty
                   min={1}
                   max={50}
                   value={buyGetConfig.maxRepeats ?? ''}
@@ -1139,8 +1133,7 @@ export function PromotionAstBuilderDrawer({
                   <label className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                     Размер скидки на награду ({buyGetConfig.rewardDiscountType === 'percent' ? '%' : '₽'})
                   </label>
-                  <input
-                    type="number"
+                  <NumericInput
                     min={1}
                     value={buyGetConfig.rewardDiscountValue}
                     onChange={(e) =>
@@ -1225,8 +1218,7 @@ export function PromotionAstBuilderDrawer({
               <label className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                 Общий лимит
               </label>
-              <input
-                type="number"
+              <NumericInput allowEmpty
                 min={1}
                 placeholder="∞"
                 value={draftPromo.usageLimitTotal ?? ''}
@@ -1248,8 +1240,7 @@ export function PromotionAstBuilderDrawer({
               <label className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                 Лимит на гостя
               </label>
-              <input
-                type="number"
+              <NumericInput allowEmpty
                 min={1}
                 placeholder="∞"
                 value={draftPromo.usageLimitPerCustomer ?? ''}
@@ -1354,8 +1345,7 @@ export function PromotionAstBuilderDrawer({
               <label className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                 Приоритет (1..999)
               </label>
-              <input
-                type="number"
+              <NumericInput
                 min={1}
                 max={999}
                 value={draftPromo.priority ?? 50}

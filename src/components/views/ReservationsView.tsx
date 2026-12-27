@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { Modal, Switch } from '@mantine/core';
 import { apiV1 } from '../../api/client';
 import { usePlatform } from '../../context/PlatformContext';
@@ -469,8 +470,7 @@ export function ReservationsView() {
               </div>
 
               <div className="flex items-center gap-2">
-                <input
-                  type="number"
+                <NumericInput
                   min={15}
                   max={480}
                   step={15}
@@ -526,8 +526,7 @@ export function ReservationsView() {
                 <label className="mb-1 block text-[11px] font-semibold" style={{ color: 'var(--restavo-muted)' }}>
                   Макс. гостей
                 </label>
-                <input
-                  type="number"
+                <NumericInput
                   min={1}
                   max={50}
                   value={viewSettings.maxGuests}
@@ -546,8 +545,7 @@ export function ReservationsView() {
                 <label className="mb-1 block text-[11px] font-semibold" style={{ color: 'var(--restavo-muted)' }}>
                   Горизонт (дней)
                 </label>
-                <input
-                  type="number"
+                <NumericInput
                   min={1}
                   max={90}
                   value={viewSettings.maxDaysAhead}

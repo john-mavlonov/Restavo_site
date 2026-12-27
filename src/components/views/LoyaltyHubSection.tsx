@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { Switch } from '@mantine/core';
 import { apiV1 } from '../../api/client';
 import { usePlatform } from '../../context/PlatformContext';
@@ -383,8 +384,7 @@ export function LoyaltyHubSection() {
                   <label className="mb-1 block text-xs" style={{ color: 'var(--restavo-muted)' }}>
                     Макс. оплата баллами (%)
                   </label>
-                  <input
-                    type="number"
+                  <NumericInput
                     min={0}
                     max={100}
                     value={draft.maxPayPercent}
@@ -403,8 +403,7 @@ export function LoyaltyHubSection() {
                   <label className="mb-1 block text-xs" style={{ color: 'var(--restavo-muted)' }}>
                     Приветственные баллы
                   </label>
-                  <input
-                    type="number"
+                  <NumericInput
                     min={0}
                     value={draft.welcomePoints}
                     onChange={(e) =>
@@ -422,8 +421,7 @@ export function LoyaltyHubSection() {
                   <label className="mb-1 block text-xs" style={{ color: 'var(--restavo-muted)' }}>
                     Бонус ко Дню рождения
                   </label>
-                  <input
-                    type="number"
+                  <NumericInput
                     min={0}
                     value={draft.birthdayPoints}
                     onChange={(e) =>
@@ -459,8 +457,7 @@ export function LoyaltyHubSection() {
                   <label className="mb-1 block text-xs" style={{ color: 'var(--restavo-muted)' }}>
                     Срок действия (дней)
                   </label>
-                  <input
-                    type="number"
+                  <NumericInput
                     min={0}
                     disabled={draft.expirationMode === 'never'}
                     value={draft.expirationDays}
@@ -479,8 +476,7 @@ export function LoyaltyHubSection() {
                   <label className="mb-1 block text-xs" style={{ color: 'var(--restavo-muted)' }}>
                     Напоминание о сгорании (за дн.)
                   </label>
-                  <input
-                    type="number"
+                  <NumericInput
                     min={0}
                     value={draft.notifyBeforeExpirationDays}
                     onChange={(e) =>
@@ -501,8 +497,7 @@ export function LoyaltyHubSection() {
                   <label className="mb-1 block text-xs" style={{ color: 'var(--restavo-muted)' }}>
                     Отложенное начисление (ч.)
                   </label>
-                  <input
-                    type="number"
+                  <NumericInput
                     min={0}
                     max={168}
                     value={draft.delayedAccrualHours ?? 0}
@@ -665,8 +660,7 @@ export function LoyaltyHubSection() {
                       <label className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                         От суммы (₽)
                       </label>
-                      <input
-                        type="number"
+                      <NumericInput
                         min={0}
                         value={tier.minSpentTotal}
                         onChange={(e) => updateTier(idx, { minSpentTotal: Math.max(0, Number(e.target.value)) })}
@@ -682,8 +676,7 @@ export function LoyaltyHubSection() {
                       <label className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                         Мин. заказов
                       </label>
-                      <input
-                        type="number"
+                      <NumericInput
                         min={0}
                         value={tier.minPaidOrders ?? 0}
                         onChange={(e) => updateTier(idx, { minPaidOrders: Math.max(0, Number(e.target.value)) })}
@@ -699,8 +692,7 @@ export function LoyaltyHubSection() {
                       <label className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                         Кэшбэк (%)
                       </label>
-                      <input
-                        type="number"
+                      <NumericInput
                         min={0}
                         max={50}
                         step={0.5}
@@ -842,8 +834,7 @@ export function LoyaltyHubSection() {
                           <label className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
                             Надбавка %
                           </label>
-                          <input
-                            type="number"
+                          <NumericInput
                             step={0.5}
                             value={ovr.cashbackBonusPercent}
                             onChange={(e) => updateOverride(idx, { cashbackBonusPercent: Number(e.target.value) })}
@@ -915,8 +906,7 @@ export function LoyaltyHubSection() {
                   <label className="mb-1 block" style={{ color: 'var(--restavo-muted)' }}>
                     Сумма оплаченных заказов гостя (₽)
                   </label>
-                  <input
-                    type="number"
+                  <NumericInput
                     min={0}
                     value={simPaidSpent}
                     onChange={(e) => setSimPaidSpent(Number(e.target.value))}
@@ -933,8 +923,7 @@ export function LoyaltyHubSection() {
                     <label className="mb-1 block" style={{ color: 'var(--restavo-muted)' }}>
                       Оплаченных заказов
                     </label>
-                    <input
-                      type="number"
+                    <NumericInput
                       min={0}
                       value={simPaidOrders}
                       onChange={(e) => setSimPaidOrders(Number(e.target.value))}
@@ -950,8 +939,7 @@ export function LoyaltyHubSection() {
                     <label className="mb-1 block" style={{ color: 'var(--restavo-muted)' }}>
                       Чек заказа (₽)
                     </label>
-                    <input
-                      type="number"
+                    <NumericInput
                       min={0}
                       value={simOrderTotal}
                       onChange={(e) => setSimOrderTotal(Number(e.target.value))}
@@ -1304,8 +1292,7 @@ export function LoyaltyHubSection() {
               <label className="mb-1 block text-xs" style={{ color: 'var(--restavo-muted)' }}>
                 Сумма на гостя (+ / − Б)
               </label>
-              <input
-                type="number"
+              <NumericInput
                 value={massDelta}
                 onChange={(e) => {
                   setMassDelta(Number(e.target.value));
@@ -1323,8 +1310,7 @@ export function LoyaltyHubSection() {
               <label className="mb-1 block text-xs" style={{ color: 'var(--restavo-muted)' }}>
                 Срок жизни партии (дн., пусто = по правилам)
               </label>
-              <input
-                type="number"
+              <NumericInput
                 min={0}
                 placeholder="По правилам"
                 value={massExpDays}

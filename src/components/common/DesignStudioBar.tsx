@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import { AppIcon } from '../icons/AppIcon';
 import { apiV1 } from '../../api/client';
 import type { StorefrontConfig } from '../../types/domain';
@@ -279,8 +280,7 @@ export function DesignStudioBar({
             <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
               Скругление карточек (px)
             </label>
-            <input
-              type="number"
+            <NumericInput
               min={8}
               max={22}
               value={currentConfig.radiusPx}
@@ -297,8 +297,7 @@ export function DesignStudioBar({
             <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
               Макс. ширина контейнера (px)
             </label>
-            <input
-              type="number"
+            <NumericInput
               min={960}
               max={1600}
               step={40}
@@ -312,8 +311,7 @@ export function DesignStudioBar({
             <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--restavo-muted)' }}>
               Отступ сетки товаров (px)
             </label>
-            <input
-              type="number"
+            <NumericInput
               min={8}
               max={32}
               step={2}

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { NumericInput } from '../ui/NumericInput';
 import {
   AddCircleIcon,
   CheckCircleIcon,
@@ -150,8 +151,7 @@ export function PromotionSimulatorPanel({
             <label className="mb-1 block text-[11px]" style={{ color: 'var(--restavo-muted)' }}>
               Прошлых заказов
             </label>
-            <input
-              type="number"
+            <NumericInput
               min={0}
               max={500}
               value={ordersCount}
@@ -226,8 +226,7 @@ export function PromotionSimulatorPanel({
                 />
               </div>
               <div className="col-span-3">
-                <input
-                  type="number"
+                <NumericInput
                   min={1}
                   max={20}
                   value={line.quantity}
